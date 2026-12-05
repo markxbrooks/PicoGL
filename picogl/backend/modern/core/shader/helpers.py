@@ -9,6 +9,8 @@ from OpenGL.raw.GLU import gluErrorString
 
 from decologr import Decologr as log
 
+from picogl.shaders.includes import resolve_includes
+
 
 def log_gl_error():
     """
@@ -58,9 +60,10 @@ def read_shader_source(
             abs_path = base / shader_path
 
     try:
-        return abs_path.read_text()
+        text = abs_path.read_text()
     except FileNotFoundError as ex:
         raise FileNotFoundError(f"Shader file not found: {abs_path}") from ex
+    return resolve_includes(text, source_path=abs_path)
 
 
 def _path_already_under(path: Path, base: Path) -> bool:

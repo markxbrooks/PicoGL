@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 from picogl.globals import PICOGL_SHADER_SRC_DIRECTORY
+from picogl.shaders.includes import resolve_includes
 
 # from picoui.resources import resource_path
 
@@ -30,8 +31,10 @@ def load_shader_source_string(
 
     try:
         with open(path, encoding="utf-8") as f:
-            return f.read()
-    except FileNotFoundError:
+            return resolve_includes(f.read(), source_path=path)
+    except FileNotFoundError as ex:
+        if Path(path).is_file():  # the shader exists: an include is missing
+            raise RuntimeError(f"❌ {ex}") from ex
         raise RuntimeError(f"❌ Shader file not found: {path}")
     except Exception as ex:
         raise RuntimeError(
