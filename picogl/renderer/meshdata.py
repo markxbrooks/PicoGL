@@ -202,6 +202,10 @@ class MeshData:
         )
 
     @classmethod
+    def empty_data(cls):
+        cls.from_pnc(empty_vec3_triplet())
+
+    @classmethod
     def from_arrays(
         cls,
         positions: np.ndarray,
