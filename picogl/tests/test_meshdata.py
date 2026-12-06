@@ -533,6 +533,42 @@ class TestMeshData(unittest.TestCase):
         # The __str__ method returns a formatted string with buffer info
         self.assertIsInstance(repr_str, str)
 
+    def test_normalized_indices_are_cached(self):
+        """Repeated access must reuse the same uint32 index array."""
+        mesh = MeshData(
+            vertices=self.test_vertices,
+            indices=self.test_indices,
+        )
+        first = mesh.normalized_indices
+        second = mesh.normalized_indices
+        self.assertIs(first, second)
+        self.assertEqual(first.dtype, np.uint32)
+
+    def test_normalized_indices_invalidate_on_indices_assign(self):
+        """Assigning indices must drop the cached normalized view."""
+        mesh = MeshData(
+            vertices=self.test_vertices,
+            indices=self.test_indices,
+        )
+        first = mesh.normalized_indices
+        mesh.indices = np.array([0, 2, 1], dtype=np.int32)
+        second = mesh.normalized_indices
+        self.assertIsNot(first, second)
+        np.testing.assert_array_equal(second, np.array([0, 2, 1], dtype=np.uint32))
+
+    def test_full_mesh_draw_spec_is_cached(self):
+        """Full-mesh draw_spec reuses one MeshDrawSpec until buffers change."""
+        mesh = MeshData(
+            vertices=self.test_vertices,
+            indices=self.test_indices,
+        )
+        first = mesh.draw_spec()
+        second = mesh.draw_spec()
+        self.assertIs(first, second)
+        mesh.indices = np.array([0, 1, 2], dtype=np.uint32)
+        third = mesh.draw_spec()
+        self.assertIsNot(first, third)
+
 
 if __name__ == "__main__":
     unittest.main()

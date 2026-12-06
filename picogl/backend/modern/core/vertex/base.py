@@ -210,10 +210,16 @@ class VertexBuffer(VertexBase):
     # Debug
     # ----------------------------
     def __repr__(self) -> str:
+        """Shape/dtype summary only — never ``repr`` full buffer arrays."""
         class_name = self.__class__.__name__
-        data_preview = repr(self.data)
-        if len(data_preview) > 100:
-            data_preview = data_preview[:97] + "..."
+        data = self.data
+        if data is None:
+            data_preview = "None"
+        else:
+            shape = getattr(data, "shape", "?")
+            dtype = getattr(data, "dtype", "?")
+            nbytes = getattr(data, "nbytes", "?")
+            data_preview = f"shape={shape} dtype={dtype} nbytes={nbytes}"
         return (
             f"{class_name}(index={self.index}, handle={self.handle}, pointer={self.pointer}, "
             f"target={self.target}, size={self.components}, stride={self.stride}, offset={self.offset}, "

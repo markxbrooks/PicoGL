@@ -111,6 +111,12 @@ class MeshData:
             color_source_indices: np.ndarray | None = None,
     ):
         """Store CPU mesh arrays and draw layout (no GL objects)."""
+        self._normalized_indices_cache: ndarray[Any, dtype[Any]] | None = None
+        self._full_draw_spec_cache: MeshDrawSpec | None = None
+        self._full_draw_spec_vertex_count: int = -1
+        self._indices = None
+        self._draw_info: MeshDrawInfo | None = None
+
         self.vertices = self._ensure_xyz(vertices)
         n = self._xyz_row_count(self.vertices)
 
@@ -266,19 +272,53 @@ class MeshData:
         """This object is the canonical CPU mesh."""
         return self
 
+    def _invalidate_draw_caches(self) -> None:
+        """Drop cached index / draw-spec views after buffer mutation."""
+        self._normalized_indices_cache = None
+        self._full_draw_spec_cache = None
+        self._full_draw_spec_vertex_count = -1
+
+    @property
+    def indices(self) -> Optional[np.ndarray]:
+        """Element index buffer (CPU)."""
+        return self._indices
+
+    @indices.setter
+    def indices(self, value: Optional[np.ndarray]) -> None:
+        self._indices = value
+        self._invalidate_draw_caches()
+
+    @property
+    def draw_info(self) -> MeshDrawInfo:
+        """CPU draw layout (mode, indexed, per-item strides)."""
+        return self._draw_info
+
+    @draw_info.setter
+    def draw_info(self, value: MeshDrawInfo) -> None:
+        self._draw_info = value
+        # Layout change invalidates draw_spec only; index bytes are unchanged.
+        self._full_draw_spec_cache = None
+        self._full_draw_spec_vertex_count = -1
+
     @property
     def normalized_indices(self) -> ndarray[Any, dtype[Any]] | None:
-        """
-        normalized indices
-        """
-        if self.indices is None:
+        """Return a cached ``uint32`` ravel of :attr:`indices`."""
+        if self._indices is None:
             return None
+        cached = self._normalized_indices_cache
+        if cached is not None:
+            return cached
 
-        indices = np.asarray(self.indices)
+        indices = np.asarray(self._indices)
         if indices.size == 0:
             return None
 
-        return indices.astype(np.uint32).ravel()
+        if indices.dtype == np.uint32 and indices.ndim == 1 and indices.flags.c_contiguous:
+            cached = indices
+        else:
+            cached = np.asarray(indices, dtype=np.uint32).ravel()
+        self._normalized_indices_cache = cached
+        return cached
 
     def validate_data(self):
         """validate mesh data"""
@@ -330,21 +370,36 @@ class MeshData:
         When :attr:`MeshDrawInfo.elements_per_item` is set, ``first_item`` is a
         logical item index (atom, bond, …) and is converted to an index range.
 
+        Full-mesh draws (``first_item=0``, ``item_count=None``) reuse a cached
+        :class:`MeshDrawSpec` until indices / draw_info / vertex count change.
+
         :param item_count: Number of items to draw; ``None`` draws the remainder.
         :param first_item: First logical item (or first index/vertex if unstrided).
         :return: :class:`MeshDrawSpec` clamped to the mesh buffers.
         """
         info = self.resolved_draw_info()
+        vertex_count = int(self._xyz_row_count(self.vertices))
+        full_mesh = first_item == 0 and item_count is None
+        if (
+            full_mesh
+            and self._full_draw_spec_cache is not None
+            and self._full_draw_spec_vertex_count == vertex_count
+        ):
+            return self._full_draw_spec_cache
+
         indices = self.normalized_indices
         index_count = 0 if indices is None else int(indices.size)
-        vertex_count = int(self._xyz_row_count(self.vertices))
-        return compute_draw_spec(
+        spec = compute_draw_spec(
             info,
             index_count=index_count,
             vertex_count=vertex_count,
             first_item=first_item,
             item_count=item_count,
         )
+        if full_mesh:
+            self._full_draw_spec_cache = spec
+            self._full_draw_spec_vertex_count = vertex_count
+        return spec
 
     def expand_attribute_per_item(
             self,
@@ -626,8 +681,29 @@ class MeshData:
             CanonicalVertexAttrs.INDICES: self.indices,
         }
 
-    def __str__(self):
-        return f"{self.vertices} {self.texcoords} {self.colors} "
+    def __str__(self) -> str:
+        """Shape/count summary only — never dump full NumPy arrays."""
+
+        def _shape(arr) -> str:
+            if arr is None:
+                return "None"
+            try:
+                return f"shape={getattr(arr, 'shape', '?')} dtype={getattr(arr, 'dtype', '?')}"
+            except Exception:
+                return type(arr).__name__
+
+        n_idx = 0
+        if self.indices is not None:
+            try:
+                n_idx = int(np.asarray(self.indices).size)
+            except Exception:
+                n_idx = -1
+        return (
+            f"MeshData(vertices={_shape(self.vertices)}, "
+            f"normals={_shape(self.normals)}, colors={_shape(self.colors)}, "
+            f"texcoords={_shape(self.texcoords)}, indices={n_idx}, "
+            f"vertex_count={self.vertex_count})"
+        )
 
     @classmethod
     def _to_float32_flat(cls, arr, name: str, required: bool = False) -> np.ndarray:
