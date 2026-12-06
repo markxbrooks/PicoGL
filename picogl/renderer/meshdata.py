@@ -29,6 +29,7 @@ from picogl.backend.gl.enums import GLDrawMode, GLIndexType, GLNumeric
 from picogl.backend.gl.legacy.setup_vbg import VertexBufferGroup, setup_vbg as _setup_vbg
 from picogl.backend.gl.state.client import GLClientState
 from picogl.backend.gl.state.fill import GLFillMode
+from picogl.core.empty import empty_vec3_triplet
 from picogl.core.rgbcolor import RGBColor, RGBTuple
 from picogl.gpu.buffers.attributes import CanonicalVertexAttrs
 from picogl.gpu.buffers.factory.validation import validate_input_data
@@ -42,7 +43,6 @@ from picogl.renderer.draw_spec import (
     infer_draw_info,
 )
 from picogl.utils.loader.object_data import ObjectData
-
 from decologr import Decologr as log
 
 # Unindexed attribute triple: (positions, normals, colors), each ``(N, 3)``.
@@ -203,7 +203,7 @@ class MeshData:
 
     @classmethod
     def empty_data(cls):
-        cls.from_pnc(empty_vec3_triplet())
+        cls.from_pnc(part=empty_vec3_triplet())
 
     @classmethod
     def from_arrays(
@@ -216,7 +216,7 @@ class MeshData:
     ) -> "MeshData":
         """Build MeshData from separate P/N/C arrays (see also :meth:`from_pnc`)."""
         return cls.from_pnc(
-            (positions, normals, colors),
+            part=(positions, normals, colors),
             indices=indices,
         )
 
@@ -227,8 +227,7 @@ class MeshData:
         An empty mesh returns three empty ``(0, 3)`` arrays.
         """
         if self.vertices is None:
-            empty = np.empty((0, 3), dtype=np.float32)
-            return empty, empty.copy(), empty.copy()
+            return empty_vec3_triplet()
         positions = as_vec3_array(self.vertices)
         n = int(positions.shape[0])
         normals = (

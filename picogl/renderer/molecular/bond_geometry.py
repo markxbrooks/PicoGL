@@ -7,13 +7,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
+
+from picogl.core.empty import empty_vec3
 from picogl.renderer.mesh_arrays import MeshArrays
 
 _MIN_BOND_LENGTH = 1e-12
 
-_EMPTY_POSITIONS = np.empty((0, 3), dtype=np.float32)
-_EMPTY_NORMALS = np.empty((0, 3), dtype=np.float32)
-_EMPTY_INDICES = np.empty((0,), dtype=np.uint32)
+_EMPTY_POSITIONS = empty_vec3()
+_EMPTY_NORMALS = empty_vec3()
+_EMPTY_INDICES = empty_vec3()
 
 
 @functools.lru_cache(maxsize=32)
