@@ -264,10 +264,13 @@ class ShaderManager:
             uniform_name=uniform_name,
             uniform_value=uniform_value,
         )
-        log.message(
-            f"setting {self.current_shader.shader_name} uniform {uniform_name} to value {uniform_value}",
-            silent=SILENT_SHADER,
-        )
+        # Guard before formatting: f-strings always evaluate, and NumPy
+        # ``__str__`` on large arrays dominates this hot path when silent.
+        """if not SILENT_SHADER:
+            log.message(
+                f"setting {self.current_shader.shader_name} uniform "
+                f"{uniform_name} to value {uniform_value}",
+            )"""
 
     def use_default_shader(self, mvp_matrix: np.ndarray | glm.mat4 = None) -> None:
         """
