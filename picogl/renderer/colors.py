@@ -1,25 +1,30 @@
 """
-Provides functionality to attach RGBA colors to a mesh data object for use with a
-legacy isosurface renderer. The module operates by combining input colors with
-an opacity value derived from a given view state and assigns the resultant RGBA
-data to the mesh.
-
-Functions:
-- attach_rgba_colors_to_mesh: Processes color data and attaches RGBA colors to
-  mesh data.
-
+Attach RGBA colors to mesh data for translucent surface rendering.
 """
 
+from __future__ import annotations
+
+from typing import Protocol
+
 import numpy as np
-from elmo.ui.state.view import ViewState
-from numpy import ndarray
-from picogl.renderer import MeshData
-
 from decologr import Decologr as log
+from numpy import ndarray
+from picogl.renderer.meshdata import MeshData
 
 
-def attach_rgba_colors_to_mesh(colors: ndarray, mesh_data: MeshData, view: ViewState):
-    """Attach RGBA colors expected by legacy isosurface renderer"""
+class _HasConnollyTransparency(Protocol):
+    """Minimal view surface for Connolly transparency."""
+
+    @property
+    def connolly_surface(self) -> object: ...
+
+
+def attach_rgba_colors_to_mesh(
+    colors: ndarray,
+    mesh_data: MeshData,
+    view: _HasConnollyTransparency,
+) -> None:
+    """Attach RGBA colors expected by legacy isosurface renderer."""
     try:
         opacity = 1.0 - float(view.connolly_surface.transparency)
         rgba = np.hstack(
@@ -30,7 +35,7 @@ def attach_rgba_colors_to_mesh(colors: ndarray, mesh_data: MeshData, view: ViewS
         )
         mesh_data.colors = rgba
         log.info(
-            f"🎨 Connolly colors attached: {rgba.shape}",
+            f"Connolly colors attached: {rgba.shape}",
             scope="attach_rgba_colors_to_mesh",
         )
     except Exception as ex:

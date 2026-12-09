@@ -73,7 +73,7 @@ class TestObjectRenderer(unittest.TestCase):
 
         # Mock OpenGL functions and dependencies
         self.gl_patches = [
-            patch("picogl.renderer.object.GLContext"),
+            patch("picogl.renderer.object.GLResourceRegistry"),
             patch("picogl.renderer.object.VertexArrayObject"),
             patch("picogl.renderer.object.bind_texture_array"),
             patch("picogl.renderer.object.TextureLoader"),
@@ -204,7 +204,7 @@ class TestObjectRenderer(unittest.TestCase):
 
     def test_initialize_shaders_with_none_context(self):
         """Test initialize_shaders with None context creates new one."""
-        with patch("picogl.renderer.object.GLContext") as mock_gl_context_class:
+        with patch("picogl.renderer.object.GLResourceRegistry") as mock_gl_context_class:
             mock_new_context = MagicMock()
             mock_gl_context_class.return_value = mock_new_context
 

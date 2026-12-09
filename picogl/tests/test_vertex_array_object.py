@@ -82,9 +82,21 @@ class TestVertexArrayObject(unittest.TestCase):
             patch(
                 "picogl.backend.modern.core.vertex.array.object.gl_vertex_attrib_pointer"
             ),
-            patch("picogl.backend.modern.core.vertex.array.object.gl_draw_arrays"),
-            patch("picogl.backend.modern.core.vertex.array.object.gl_draw_elements"),
+            patch(
+                "picogl.backend.modern.core.vertex.array.object.gl_draw_arrays_spec"
+            ),
+            patch(
+                "picogl.backend.modern.core.vertex.array.object.gl_draw_elements_spec"
+            ),
+            patch(
+                "picogl.backend.modern.core.vertex.array.object.gl_enable_vertex_array_attributes"
+            ),
             patch("picogl.backend.modern.core.vertex.array.object.gl_gen_safe"),
+            patch.object(
+                VertexArrayObject,
+                "is_valid_in_current_context",
+                return_value=True,
+            ),
         ]
 
         # Start all patches
@@ -393,7 +405,7 @@ class TestVertexArrayObject(unittest.TestCase):
         vao.ebo = mock_ebo
 
         with patch(
-            "picogl.backend.modern.core.vertex.array.object.gl_draw_elements"
+            "picogl.backend.modern.core.vertex.array.object.gl_draw_elements_spec"
         ) as mock_draw:
             vao.draw(DrawSpec(count=0))
             mock_draw.assert_not_called()

@@ -21,4 +21,8 @@ class GPUMesh(ABC):
         """Release binding after draw (optional)."""
 
     def delete(self) -> None:
-        """Release GPU resources (optional)."""
+        """Release GPU resources (optional; must be idempotent)."""
+
+    def close(self) -> None:
+        """Alias for :meth:`delete` (contextlib-friendly)."""
+        self.delete()

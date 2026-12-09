@@ -71,11 +71,12 @@ The ``ObjectRenderer`` class provides unified rendering for both textured and un
 
 .. code-block:: python
 
-   from picogl.renderer import GLContext, MeshData
+   from picogl import MeshData
+   from picogl.renderer import GLResourceRegistry
    from picogl.renderer.object import ObjectRenderer
    
    # Create renderer
-   context = GLContext()
+   context = GLResourceRegistry()
    data = MeshData.from_raw(vertices=vertices, colors=colors)
    
    renderer = ObjectRenderer(
@@ -159,7 +160,7 @@ The ``GLMesh`` class provides modern OpenGL mesh rendering with VAO/VBO support.
 
 .. code-block:: python
 
-   from picogl.renderer.glmesh import GLMesh
+   from picogl import GLMesh
    
    # Create modern mesh
    mesh = GLMesh(

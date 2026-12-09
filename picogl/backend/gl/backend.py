@@ -10,9 +10,9 @@ Classes:Ï
 """
 
 import platform
-import warnings
 from typing import Callable, Optional
 
+from decologr import Decologr as log
 from picogl.backend.gl.driver.blend import GLBlendDriver
 from picogl.backend.gl.driver.capability import GLCapabilityDriver
 from picogl.backend.gl.driver.depth import GLDepthDriver
@@ -38,8 +38,6 @@ from picogl.core.viewport import Viewport
 from picogl.gpu.buffers.glframe import GLFramebuffer
 from picogl.renderer.readback import GLReadback
 
-from decologr import Decologr as log
-
 
 class GLBackend:
     """gl Backend"""
@@ -61,25 +59,6 @@ class GLBackend:
         self.attributes = LegacyAttributeBinder()
         self.state_manager = GLStateManager(self.capabilities)
         self.state_applier = RenderStateApplier(self)
-
-    @property
-    def pipeline(self) -> LegacyPipeline:
-        """Deprecated alias for :attr:`legacy`."""
-        warnings.warn(
-            "GLBackend.pipeline is deprecated; use GLBackend.legacy",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.legacy
-
-    @pipeline.setter
-    def pipeline(self, value: LegacyPipeline) -> None:
-        warnings.warn(
-            "GLBackend.pipeline is deprecated; use GLBackend.legacy",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        self.legacy = value
 
     def draw_command(self, command: DrawCommand):
         """Apply command state/resources and draw through this backend."""

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-from molib.pdb.materials import Vec3
+from picogl.core.vec3 import Vec3
 from picogl.backend.gl.api.light import gl_light_fv
 from picogl.backend.gl.state.fill import GLLightParameter
 from picogl.core.data_type import rgba_tuple, vec4_tuple

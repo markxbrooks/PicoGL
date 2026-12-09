@@ -14,8 +14,8 @@ import os
 from typing import TYPE_CHECKING
 
 import numpy as np
-from elmo.glsl.layouts import StrideCalculator, VBOComponents
 from picogl.backend.gl.enums import GLDrawMode, GLNumeric
+from picogl.gpu.layouts import StrideCalculator, VBOComponents
 from picogl.boolean import GLBoolean
 from picogl.gpu.buffers.vertex.aliases import VertexBufferRole
 from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
@@ -155,7 +155,7 @@ def build_legacy_vbg_layout(
                 ),
             ]
         )
-    from elmo.gl.layout import legacy_position_normal_color_layout
+    from picogl.gpu.legacy_layout import legacy_position_normal_color_layout
 
     return legacy_position_normal_color_layout()
 
@@ -173,7 +173,7 @@ def build_legacy_vbg_position_layout(component_size: int = 3) -> LayoutDescripto
                 ),
             ]
         )
-    from elmo.gl.layout import legacy_position_layout
+    from picogl.gpu.legacy_layout import legacy_position_layout
 
     return legacy_position_layout()
 

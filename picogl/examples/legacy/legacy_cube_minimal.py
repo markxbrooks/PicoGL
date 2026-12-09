@@ -18,8 +18,6 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from polygon.mode import gl_polygon_mode_context
-
 # Allow ``python path/to/legacy_cube_minimal.py`` without installing picogl.
 _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
@@ -33,7 +31,7 @@ if sys.platform.startswith("linux"):
 
 import numpy as np
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
-from molib.pdb.coordinate.coordinate import Coordinate3D
+from picogl.core.coordinate import Coordinate3D
 from picogl.backend.gl.api.color import gl_color_rgb
 from picogl.backend.gl.api.vertex.vertex_3f import gl_vertex_coord, gl_vertex_line
 from picogl.backend.gl.capability import GLFixedFunctionCapability
@@ -45,6 +43,7 @@ from picogl.backend.glut import glut_post_redisplay
 from picogl.backend.glut.cube_data import CUBE_COLORS, CUBE_VERTICES
 from picogl.backend.legacy.core.renderer import LegacyRenderer
 from picogl.core.rgbcolor import RGBColor
+from picogl.polygon.mode import gl_polygon_mode_context
 
 # Check for display before initializing GLUT
 if os.environ.get("DISPLAY") is None and os.name != "nt":

@@ -14,17 +14,22 @@ import numpy as np
 def as_vec3_array(data: Any) -> np.ndarray:
     """Convert data to a float32 ``(N, 3)`` NumPy array.
 
+    Flat length-``3N`` inputs are reshaped to ``(N, 3)``. Already-shaped
+    ``(N, 3)`` arrays are returned as float32 copies via ``asarray``.
+
     Raises
     ------
     ValueError
-        If the resulting array does not have shape ``(N, 3)``.
-        positions = np.asarray(data, dtype=np.float32).reshape(-1, 3) is the faster way of doing this
-        [1, 2, 3, 4, 5, 6]
-        becomes
-        [[1, 2, 3],
-        [4, 5, 6]]
+        If the data cannot be interpreted as rows of XYZ triplets.
     """
     array = np.asarray(data, dtype=np.float32)
+
+    if array.ndim == 1:
+        if array.size % 3 != 0:
+            raise ValueError(
+                f"expected flat length multiple of 3, got shape {array.shape}"
+            )
+        return array.reshape(-1, 3)
 
     if array.ndim != 2 or array.shape[1] != 3:
         raise ValueError(

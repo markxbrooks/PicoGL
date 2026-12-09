@@ -54,10 +54,10 @@ except ImportError as e:
 
 from OpenGL.GL import *
 from picogl.backend.gl.enums import GLNumeric
-from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
+from picogl import VertexArrayObject
 from picogl.gpu.buffers.attributes import AttributeSpec
 from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import RenderWindow
 
 
 def create_vao(mesh: MeshData) -> VertexArrayObject:

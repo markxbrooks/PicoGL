@@ -29,14 +29,14 @@ from picogl.backend.gl.state.scoped import gl_capability
 from picogl.backend.gl.state.shader import gl_shader_bound
 from picogl.backend.gl.task.gl_init import legacy_init_gl_list, paint_gl_list
 from picogl.backend.modern.core.shader.program import ShaderProgram
-from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
+from picogl import VertexArrayObject
 from picogl.globals import PICOGL_SHADER_SRC_DIRECTORY
 from picogl.gpu.buffers.attributes import AttributeSpec
 from picogl.renderer import MeshData
 from picogl.renderer.draw_spec import MeshDrawInfo
 from picogl.shaders.registry import ShaderRegistry
 from picogl.shaders.type import ShaderType
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import RenderWindow
 from utils.pdb_loader import PDBLoader
 
 _EXAMPLES_DIR = Path(__file__).resolve().parent.parent
@@ -59,6 +59,10 @@ _MOLECULAR_GLSL_DIR = _EXAMPLES_DIR / "glsl" / "molecular"
 def _molecular_shader_directory() -> Path:
     """Prefer ElMo molecular GLSL tree when present; else PicoGL shader src."""
     if _ELMO_GLSL.is_dir() and (_ELMO_GLSL / "atoms" / "vertex.glsl").is_file():
+        from picogl.shaders.includes import add_include_dir
+
+        # So ``#include "common/depth_cue.glsl"`` resolves for ElMo trees.
+        add_include_dir(_ELMO_GLSL)
         return _ELMO_GLSL
     return Path(PICOGL_SHADER_SRC_DIRECTORY)
 

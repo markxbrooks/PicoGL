@@ -128,9 +128,12 @@ class TestMeshData(unittest.TestCase):
         mesh = MeshData(vertices=self.test_vertices)
 
         self.assertIsNotNone(mesh.vertices)
-        self.assertIsNone(mesh.normals)
+        # Missing normals/colors are padded to zero rows matching vertex count.
+        self.assertIsNotNone(mesh.normals)
+        self.assertEqual(mesh.normals.shape, self.test_vertices.shape)
         self.assertIsNone(mesh.texcoords)
-        self.assertIsNone(mesh.colors)
+        self.assertIsNotNone(mesh.colors)
+        self.assertEqual(mesh.colors.shape, self.test_vertices.shape)
         self.assertIsNone(mesh.indices)
 
         expected_vertex_count = len(self.test_vertices.flatten()) // 3
@@ -158,14 +161,10 @@ class TestMeshData(unittest.TestCase):
 
         ribbon_args = mesh.as_canonical_names()
 
-        expected = {
-            "positions": self.test_vertices,
-            "colors": self.test_colors,
-            "normals": self.test_normals,
-            "indices": self.test_indices,
-        }
-
-        self.assertEqual(ribbon_args, expected)
+        np.testing.assert_array_equal(ribbon_args["positions"], self.test_vertices)
+        np.testing.assert_array_equal(ribbon_args["colors"], self.test_colors)
+        np.testing.assert_array_equal(ribbon_args["normals"], self.test_normals)
+        np.testing.assert_array_equal(ribbon_args["indices"], self.test_indices)
 
     def test_str_representation(self):
         """Test string representation of MeshData."""
@@ -279,9 +278,9 @@ class TestMeshData(unittest.TestCase):
         )
 
         self.assertIsNotNone(mesh.colors)
-        # Should have replicated the colour for all vertices
-        expected_length = len(self.test_vertices) * 3
-        self.assertEqual(len(mesh.colors), expected_length)
+        # Replicated colour, stored as (N, 3)
+        expected = np.tile(np.asarray(color_per_vertex, dtype=np.float32), (4, 1))
+        np.testing.assert_array_equal(mesh.colors, expected)
 
     def test_from_raw_with_color_per_vertex_full_array(self):
         """Test from_raw with color_per_vertex as full array."""
@@ -295,8 +294,7 @@ class TestMeshData(unittest.TestCase):
         )
 
         self.assertIsNotNone(mesh.colors)
-        expected = color_per_vertex.reshape(-1)
-        np.testing.assert_array_equal(mesh.colors, expected)
+        np.testing.assert_array_equal(mesh.colors, color_per_vertex)
 
     def test_from_raw_with_invalid_color_per_vertex(self):
         """Test from_raw with invalid color_per_vertex."""
@@ -480,13 +478,13 @@ class TestMeshData(unittest.TestCase):
         self.assertEqual(mesh.vertices.dtype, np.float32)
 
     def test_array_flattening(self):
-        """Test that multi-dimensional arrays are properly flattened."""
+        """Test that multi-dimensional arrays are reshaped to ``(N, 3)``."""
         # Test with 3D array
         vertices_3d = np.array([[[1, 2, 3], [4, 5, 6]]], dtype=np.float32)
         mesh = MeshData.from_raw(vertices=vertices_3d)
 
-        self.assertEqual(mesh.vertices.ndim, 1)
-        self.assertEqual(len(mesh.vertices), 6)
+        self.assertEqual(mesh.vertices.ndim, 2)
+        self.assertEqual(mesh.vertices.shape, (2, 3))
 
     def test_error_handling_in_from_raw(self):
         """Test error handling in from_raw method."""
@@ -503,23 +501,21 @@ class TestMeshData(unittest.TestCase):
         mesh = MeshData.from_raw(vertices=single_vertex)
 
         self.assertIsNotNone(mesh.colors)
-        self.assertEqual(len(mesh.colors), 3)  # Single colour (RGB)
+        self.assertEqual(mesh.colors.shape, (1, 3))
 
         # Test with empty vertex array
         empty_vertices = np.array([], dtype=np.float32).reshape(0, 3)
         mesh = MeshData.from_raw(vertices=empty_vertices)
 
         self.assertIsNotNone(mesh.colors)
-        self.assertEqual(len(mesh.colors), 0)
+        self.assertEqual(mesh.colors.shape[0], 0)
 
     def test_normal_generation(self):
         """Test normal generation when not provided."""
         mesh = MeshData.from_raw(vertices=self.test_vertices)
 
         self.assertIsNotNone(mesh.normals)
-        # Should have generated normals for all vertices
-        expected_length = len(self.test_vertices) * 3
-        self.assertEqual(len(mesh.normals), expected_length)
+        self.assertEqual(mesh.normals.shape, self.test_vertices.shape)
 
     def test_repr_string(self):
         """Test string representation of MeshData."""

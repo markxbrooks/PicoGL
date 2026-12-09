@@ -42,7 +42,8 @@ from OpenGL.raw.GL.VERSION.GL_1_1 import (
     GL_VERTEX_ARRAY,
 )
 from OpenGL.raw.GL.VERSION.GL_1_5 import GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER
-from picogl.backend.gl.enums import GLDrawMode
+from picogl.backend.gl.enums import GLBufferTarget, GLDrawMode
+from picogl.backend.gl.state.client import GLClientState
 from picogl.gpu.buffers.attributes import AttributeSpec, LayoutDescriptor
 from picogl.gpu.buffers.vertex.aliases import VertexBufferRole
 from picogl.gpu.buffers.vertex.legacy import VertexBufferGroup
@@ -62,15 +63,15 @@ class TestVertexBufferGroup(unittest.TestCase):
 
         # Mock OpenGL functions to avoid context issues
         self.gl_patches = [
-            patch("picogl.gpu.buffers.vertex.legacy.glDrawArrays"),
-            patch("picogl.gpu.buffers.vertex.legacy.glDrawElements"),
-            patch("picogl.gpu.buffers.vertex.legacy.glBindBuffer"),
-            patch("picogl.gpu.buffers.vertex.legacy.glVertexPointer"),
-            patch("picogl.gpu.buffers.vertex.legacy.glColorPointer"),
-            patch("picogl.gpu.buffers.vertex.legacy.glNormalPointer"),
-            patch("picogl.gpu.buffers.vertex.legacy.gl_enableClientState"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_draw_arrays"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_draw_elements"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_bind_buffer"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_vertex_pointer_from_spec"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_color_pointer_from_spec"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_normal_pointer_from_spec"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_enable_legacy_client_state"),
             patch("picogl.gpu.buffers.vertex.legacy.legacy_client_states"),
-            patch("picogl.gpu.buffers.vertex.legacy.delete_buffer_object"),
+            patch("picogl.gpu.buffers.vertex.legacy.gl_delete_buffer_object"),
             patch("OpenGL.GL.glGenBuffers", return_value=1),
             patch("OpenGL.GL.glBufferData"),
         ]
@@ -287,42 +288,45 @@ class TestVertexBufferGroup(unittest.TestCase):
         with patch(
             "picogl.gpu.buffers.vertex.legacy.legacy_client_states"
         ) as mock_client_states, patch(
-            "picogl.gpu.buffers.vertex.legacy.glDrawArrays"
+            "picogl.gpu.buffers.vertex.legacy.gl_draw_arrays"
         ) as mock_draw_arrays:
             mock_client_states.return_value.__enter__ = MagicMock()
             mock_client_states.return_value.__exit__ = MagicMock()
 
             vbg.draw(index_count=10, mode=GLDrawMode.POINTS)
 
-            mock_draw_arrays.assert_called_once_with(GLDrawMode.POINTS, 0, 10)
+            mock_draw_arrays.assert_called_once_with(
+                index_count=10, mode=GLDrawMode.POINTS
+            )
             mock_client_states.assert_called_once_with(
-                GL_VERTEX_ARRAY, GL_COLOR_ARRAY, GL_NORMAL_ARRAY
+                GLClientState.VERTEX, GLClientState.COLOR, GLClientState.NORMAL
             )
 
     def test_draw_with_auto_index_count(self):
-        """Test draw method with automatic index count."""
+        """Test draw method with automatic index count from EBO."""
         vbg = VertexBufferGroup()
 
         mock_ebo = MagicMock()
+        mock_ebo.handle = 1
         mock_ebo.data = self.test_indices
         vbg.ebo = mock_ebo
 
         with patch(
             "picogl.gpu.buffers.vertex.legacy.legacy_client_states"
         ) as mock_client_states, patch(
-            "picogl.gpu.buffers.vertex.legacy.glDrawArrays"
-        ) as mock_draw_arrays:
+            "picogl.gpu.buffers.vertex.legacy.gl_draw_elements"
+        ) as mock_draw_elements:
             mock_client_states.return_value.__enter__ = MagicMock()
             mock_client_states.return_value.__exit__ = MagicMock()
 
             vbg.draw(mode=GLDrawMode.POINTS)
 
-            mock_draw_arrays.assert_called_once_with(
-                GLDrawMode.POINTS, 0, len(self.test_indices)
+            mock_draw_elements.assert_called_once_with(
+                index_count=len(self.test_indices), mode=GLDrawMode.POINTS
             )
 
     def test_draw_elements(self):
-        """Test draw_elements method."""
+        """Indexed draw() uses gl_draw_elements when an EBO is present."""
         vbg = VertexBufferGroup()
 
         mock_ebo = MagicMock()
@@ -333,29 +337,40 @@ class TestVertexBufferGroup(unittest.TestCase):
         with patch(
             "picogl.gpu.buffers.vertex.legacy.legacy_client_states"
         ) as mock_client_states, patch(
-            "picogl.gpu.buffers.vertex.legacy.glDrawElements"
+            "picogl.gpu.buffers.vertex.legacy.gl_draw_elements"
         ) as mock_draw_elements:
             mock_client_states.return_value.__enter__ = MagicMock()
             mock_client_states.return_value.__exit__ = MagicMock()
 
-            vbg.draw_elements(count=5, mode=GLDrawMode.TRIANGLES)
+            vbg.draw(index_count=5, mode=GLDrawMode.TRIANGLES)
 
-            mock_draw_elements.assert_called_once()
+            mock_draw_elements.assert_called_once_with(
+                index_count=5, mode=GLDrawMode.TRIANGLES
+            )
             mock_client_states.assert_called_once_with(
-                GL_VERTEX_ARRAY, GL_COLOR_ARRAY, GL_NORMAL_ARRAY
+                GLClientState.VERTEX, GLClientState.COLOR, GLClientState.NORMAL
             )
 
     def test_draw_elements_without_ebo(self):
-        """Test draw_elements method without EBO raises error."""
+        """Without an EBO, draw() falls back to gl_draw_arrays."""
         vbg = VertexBufferGroup()
 
-        with self.assertRaises(RuntimeError) as context:
-            vbg.draw_elements()
+        with patch(
+            "picogl.gpu.buffers.vertex.legacy.legacy_client_states"
+        ) as mock_client_states, patch(
+            "picogl.gpu.buffers.vertex.legacy.gl_draw_arrays"
+        ) as mock_draw_arrays:
+            mock_client_states.return_value.__enter__ = MagicMock()
+            mock_client_states.return_value.__exit__ = MagicMock()
 
-        self.assertIn("No element buffer (EBO) bound", str(context.exception))
+            vbg.draw(index_count=3, mode=GLDrawMode.TRIANGLES)
+
+            mock_draw_arrays.assert_called_once_with(
+                index_count=3, mode=GLDrawMode.TRIANGLES
+            )
 
     def test_draw_elements_with_auto_count(self):
-        """Test draw_elements method with automatic count."""
+        """Indexed draw() uses EBO length when index_count is omitted."""
         vbg = VertexBufferGroup()
 
         mock_ebo = MagicMock()
@@ -367,14 +382,16 @@ class TestVertexBufferGroup(unittest.TestCase):
         with patch(
             "picogl.gpu.buffers.vertex.legacy.legacy_client_states"
         ) as mock_client_states, patch(
-            "picogl.gpu.buffers.vertex.legacy.glDrawElements"
+            "picogl.gpu.buffers.vertex.legacy.gl_draw_elements"
         ) as mock_draw_elements:
             mock_client_states.return_value.__enter__ = MagicMock()
             mock_client_states.return_value.__exit__ = MagicMock()
 
-            vbg.draw_elements()
+            vbg.draw(mode=GLDrawMode.TRIANGLES)
 
-            mock_draw_elements.assert_called_once()
+            mock_draw_elements.assert_called_once_with(
+                index_count=len(self.test_indices), mode=GLDrawMode.TRIANGLES
+            )
 
     def test_set_layout(self):
         """Test set_layout method."""
@@ -571,7 +588,7 @@ class TestVertexBufferGroup(unittest.TestCase):
         vbg.named_vbos[VertexBufferRole.VBO] = mock_vbo
 
         with patch(
-            "picogl.gpu.buffers.vertex.legacy.glVertexPointer",
+            "picogl.gpu.buffers.vertex.legacy.gl_vertex_pointer_from_spec",
             side_effect=Exception("OpenGL error"),
         ):
             with patch("picogl.gpu.buffers.vertex.legacy.log.error") as mock_log_error:
@@ -599,9 +616,9 @@ class TestVertexBufferGroup(unittest.TestCase):
             ]
         )
 
-        with patch("picogl.gpu.buffers.vertex.legacy.glVertexPointer"), patch(
-            "picogl.gpu.buffers.vertex.legacy.gl_enableClientState"
-        ), patch("picogl.gpu.buffers.vertex.legacy.glBindBuffer") as mock_bind_buffer:
+        with patch("picogl.gpu.buffers.vertex.legacy.gl_vertex_pointer_from_spec"), patch(
+            "picogl.gpu.buffers.vertex.legacy.gl_enable_legacy_client_state"
+        ), patch("picogl.gpu.buffers.vertex.legacy.gl_bind_buffer") as mock_bind_buffer:
             vbg.bind()
             mock_bind_buffer.assert_called()
 
@@ -624,16 +641,13 @@ class TestVertexBufferGroup(unittest.TestCase):
         vbg.layout = LayoutDescriptor(attributes=[attr_spec])
 
         with patch(
-            "picogl.gpu.buffers.vertex.legacy.glVertexPointer"
+            "picogl.gpu.buffers.vertex.legacy.gl_vertex_pointer_from_spec"
         ) as mock_vertex_pointer, patch(
-            "picogl.gpu.buffers.vertex.legacy.gl_enableClientState"
+            "picogl.gpu.buffers.vertex.legacy.gl_enable_legacy_client_state"
         ) as mock_enable_state:
             vbg.bind()
-            mock_enable_state.assert_called_once_with(GL_VERTEX_ARRAY)
-            mock_vertex_pointer.assert_called_once()
-            args = mock_vertex_pointer.call_args[0]
-            self.assertEqual(args[:3], (3, GL_FLOAT, 12))
-            self.assertIsInstance(args[3], ctypes.c_void_p)
+            mock_enable_state.assert_called_once_with(GLClientState.VERTEX)
+            mock_vertex_pointer.assert_called_once_with(attr_spec)
 
     def test_bind_uses_vbo_handle(self):
         """bind() passes VBO handle to glBindBuffer, not the buffer object."""
@@ -655,11 +669,11 @@ class TestVertexBufferGroup(unittest.TestCase):
             ]
         )
 
-        with patch("picogl.gpu.buffers.vertex.legacy.glVertexPointer"), patch(
-            "picogl.gpu.buffers.vertex.legacy.gl_enableClientState"
-        ), patch("picogl.gpu.buffers.vertex.legacy.glBindBuffer") as mock_bind_buffer:
+        with patch("picogl.gpu.buffers.vertex.legacy.gl_vertex_pointer_from_spec"), patch(
+            "picogl.gpu.buffers.vertex.legacy.gl_enable_legacy_client_state"
+        ), patch("picogl.gpu.buffers.vertex.legacy.gl_bind_buffer") as mock_bind_buffer:
             vbg.bind()
-            mock_bind_buffer.assert_any_call(GL_ARRAY_BUFFER, 77)
+            mock_bind_buffer.assert_any_call(GLBufferTarget.ARRAY, 77)
 
     def test_bind_resolves_role_from_attr_role(self):
         """bind() uses AttributeSpec.role as the canonical buffer role."""
@@ -683,11 +697,11 @@ class TestVertexBufferGroup(unittest.TestCase):
         )
 
         with patch(
-            "picogl.gpu.buffers.vertex.legacy.glColorPointer"
+            "picogl.gpu.buffers.vertex.legacy.gl_color_pointer_from_spec"
         ) as mock_color_pointer, patch(
-            "picogl.gpu.buffers.vertex.legacy.gl_enableClientState"
+            "picogl.gpu.buffers.vertex.legacy.gl_enable_legacy_client_state"
         ), patch(
-            "picogl.gpu.buffers.vertex.legacy.glBindBuffer"
+            "picogl.gpu.buffers.vertex.legacy.gl_bind_buffer"
         ):
             vbg.bind()
             mock_color_pointer.assert_called_once()
@@ -715,11 +729,11 @@ class TestVertexBufferGroup(unittest.TestCase):
         )
 
         with patch(
-            "picogl.gpu.buffers.vertex.legacy.glColorPointer"
+            "picogl.gpu.buffers.vertex.legacy.gl_color_pointer_from_spec"
         ) as mock_color_pointer, patch(
-            "picogl.gpu.buffers.vertex.legacy.gl_enableClientState"
+            "picogl.gpu.buffers.vertex.legacy.gl_enable_legacy_client_state"
         ), patch(
-            "picogl.gpu.buffers.vertex.legacy.glBindBuffer"
+            "picogl.gpu.buffers.vertex.legacy.gl_bind_buffer"
         ):
             vbg.bind()
             mock_color_pointer.assert_called_once()
@@ -747,7 +761,7 @@ class TestVertexBufferGroup(unittest.TestCase):
         self.assertNotIn(VertexBufferRole.VBO, vbg.named_vbos)
 
     def test_draw_elements_uses_layout_bind_only(self):
-        """draw_elements() relies on layout bind(), not per-VBO bind()."""
+        """Indexed draw() relies on layout bind(), not per-VBO bind()."""
         vbg = VertexBufferGroup()
         mock_ebo = MagicMock()
         mock_ebo.handle = 99
@@ -765,6 +779,7 @@ class TestVertexBufferGroup(unittest.TestCase):
                     normalized=False,
                     stride=0,
                     offset=0,
+                    role=VertexBufferRole.VBO,
                 )
             ]
         )
@@ -772,12 +787,12 @@ class TestVertexBufferGroup(unittest.TestCase):
         with patch(
             "picogl.gpu.buffers.vertex.legacy.legacy_client_states"
         ) as mock_client_states, patch(
-            "picogl.gpu.buffers.vertex.legacy.glDrawElements"
+            "picogl.gpu.buffers.vertex.legacy.gl_draw_elements"
         ):
             mock_client_states.return_value.__enter__ = MagicMock()
             mock_client_states.return_value.__exit__ = MagicMock()
 
-            vbg.draw_elements(count=3, mode=GLDrawMode.TRIANGLES)
+            vbg.draw(index_count=3, mode=GLDrawMode.TRIANGLES)
 
         mock_vbo.bind.assert_not_called()
 
@@ -804,7 +819,7 @@ class TestVertexBufferGroup(unittest.TestCase):
         vbg.named_vbos[VertexBufferRole.VBO] = mock_vbo
 
         with patch(
-            "picogl.gpu.buffers.vertex.legacy.glVertexPointer"
+            "picogl.gpu.buffers.vertex.legacy.gl_vertex_pointer_from_spec"
         ) as mock_vertex_pointer:
             vbg.bind()
             mock_vertex_pointer.assert_called_once()
@@ -849,6 +864,7 @@ class TestVertexBufferGroup(unittest.TestCase):
                     normalized=False,
                     stride=0,
                     offset=0,
+                    role=VertexBufferRole.VBO,
                 ),
                 AttributeSpec(
                     name=VertexBufferRole.CBO,
@@ -858,12 +874,13 @@ class TestVertexBufferGroup(unittest.TestCase):
                     normalized=False,
                     stride=0,
                     offset=0,
+                    role=VertexBufferRole.CBO,
                 ),
             ]
         )
 
         states = vbg._resolve_client_states()
-        self.assertEqual(states, (GL_VERTEX_ARRAY, GL_COLOR_ARRAY))
+        self.assertEqual(states, (GLClientState.VERTEX, GLClientState.COLOR))
 
     def test_legacy_client_states_integration(self):
         """Test integration with legacy client states."""
@@ -883,7 +900,7 @@ class TestVertexBufferGroup(unittest.TestCase):
 
             # Verify legacy client states were called with correct parameters
             mock_client_states.assert_called_once_with(
-                GL_VERTEX_ARRAY, GL_COLOR_ARRAY, GL_NORMAL_ARRAY
+                GLClientState.VERTEX, GLClientState.COLOR, GLClientState.NORMAL
             )
 
 

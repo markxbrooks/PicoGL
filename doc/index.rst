@@ -30,12 +30,11 @@ Quick Start
 
 .. code-block:: python
 
-   from picogl.renderer import MeshData
-   from picogl.ui.backend.glut.window.object import RenderWindow
-   
+   from picogl import MeshData, RenderWindow
+
    # Create mesh data
    data = MeshData.from_raw(vertices=vertices, colors=colors)
-   
+
    # Create render window
    window = RenderWindow(width=800, height=600, data=data)
    window.initialize()
@@ -57,7 +56,8 @@ Installation
 Requirements
 ------------
 
-* Python 3.7+
+* Python 3.8+
+* System OpenGL drivers
 * PyOpenGL
 * NumPy
 * PyGLM (for matrix operations)
@@ -67,7 +67,7 @@ Optional Dependencies
 ---------------------
 
 * PyQt5/PyQt6 (for Qt-based UI backends)
-* GLUT (for GLUT-based examples)
+* freeglut / system GLUT (for GLUT-based examples)
 
 Contents
 --------
@@ -75,9 +75,14 @@ Contents
 .. toctree::
    :maxdepth: 2
    :caption: User Guide
-   
+
    installation
    quickstart
+   public_api
+   geometry_lifecycle
+   ownership
+   render_state
+   opengl_vs_picogl
    examples
    legacy_examples
    troubleshooting
@@ -85,7 +90,7 @@ Contents
 .. toctree::
    :maxdepth: 2
    :caption: API Reference
-   
+
    api/renderer
    api/buffers
    api/shaders
@@ -95,7 +100,7 @@ Contents
 .. toctree::
    :maxdepth: 2
    :caption: Development
-   
+
    development
    testing
    contributing

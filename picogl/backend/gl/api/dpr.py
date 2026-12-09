@@ -5,10 +5,9 @@ Device pixel ratio helpers for HiDPI OpenGL surfaces.
 from __future__ import annotations
 
 import platform
-from typing import Union
+from typing import Protocol, Union
 
 from decologr import Decologr as log
-from molib.pdb.coordinate.coordinate import Coordinate2D
 
 from picogl.backend.gl.api.framebuffer.parameter import (
     gl_bind_renderbuffer,
@@ -29,9 +28,16 @@ from picogl.backend.gl.enums.target.renderbuffer import (
     GLRenderbufferParameter,
     GLRenderbufferTarget,
 )
+from picogl.core.coordinate import Coordinate2D
 from picogl.texture.gltexlevel import GLTexLevelParameter
 from picogl.texture.gltexture import GLTexture
-from picoui.dimensions import Dimensions
+
+
+class HasWidthHeight(Protocol):
+    """Logical size with ``width`` and ``height`` attributes."""
+
+    width: float
+    height: float
 
 
 def get_dpr() -> int:
@@ -112,7 +118,7 @@ def _gl_get_framebuffer_parameter(attachment: GLFrameBufferAttachment,
 
 
 def device_pixel_ratio(
-        logical_size: Dimensions,
+        logical_size: HasWidthHeight,
         *,
         target: GLFrameBufferTarget = GLFrameBufferTarget.FRAMEBUFFER,
         attachment: GLFrameBufferAttachment = GLFrameBufferAttachment.COLOR0,

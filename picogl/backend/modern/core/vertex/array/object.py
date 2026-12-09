@@ -263,11 +263,15 @@ class VertexArrayObject(VertexBase, GLResource):
 
     def delete(self):
         """
-        Delete the VAO from GPU memory.
+        Delete the VAO from GPU memory (idempotent).
         """
         if self.handle is not None and int(self.handle) > 0:
             gl_delete_vertex_arrays(int(self.handle))
             self.handle = 0
+
+    def close(self) -> None:
+        """Alias for :meth:`delete`."""
+        self.delete()
 
     def configure(self):
         """set layout"""

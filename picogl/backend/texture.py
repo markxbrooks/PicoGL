@@ -12,12 +12,21 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from elmo.globals import RESOURCE_DIR
 from picogl.backend.gl.api import gl_bind_texture
 from picogl.backend.gl.driver.capability import GLCapabilityDriver
 from picogl.texture.gltexture import GLTexture
 from picogl.texture.gltexture_driver import GLTextureDriver
 from picogl.texture.texture2d import Texture2D
+
+# Default texture search root (override via PICOGL_RESOURCE_DIR).
+import os
+
+RESOURCE_DIR = Path(
+    os.environ.get(
+        "PICOGL_RESOURCE_DIR",
+        Path(__file__).resolve().parents[1] / "examples" / "data",
+    )
+)
 
 
 @contextmanager

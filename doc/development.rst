@@ -108,7 +108,7 @@ The modern backend provides OpenGL 3.3+ functionality:
 
 .. code-block:: python
 
-   from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
+   from picogl import VertexArrayObject
    
    # Create VAO
    vao = VertexArrayObject()
@@ -215,14 +215,14 @@ PicoGL includes comprehensive unit tests:
 
    import unittest
    from unittest.mock import MagicMock, patch
-   from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
+   from picogl import VertexArrayObject
    
    class TestVertexArrayObject(unittest.TestCase):
        def setUp(self):
            # Mock OpenGL functions
            self.gl_patches = [
-               patch('picogl.backend.modern.core.vertex.array.object.glGenVertexArrays'),
-               patch('picogl.backend.modern.core.vertex.array.object.glBindVertexArray'),
+               patch('picogl.backend.modern.core.vertex.array.object.gl_gen_vertex_arrays'),
+               patch('picogl.backend.modern.core.vertex.array.object.gl_bind_vertex_array'),
                # ... more patches
            ]
            for patch_obj in self.gl_patches:
@@ -347,7 +347,7 @@ Development Dependencies
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Core Dependencies**:
-* Python 3.7+
+* Python 3.8+
 * NumPy
 * PyOpenGL
 * PyGLM

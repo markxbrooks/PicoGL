@@ -1,7 +1,7 @@
 """Tests for backend render-state helpers."""
 
 import unittest
-from unittest.mock import call, patch
+from unittest.mock import MagicMock, call, patch
 
 from OpenGL.GL import (
     GL_BLEND,
@@ -27,6 +27,7 @@ from OpenGL.raw.GL.VERSION.GL_1_0 import (
     GL_SPECULAR,
 )
 from picogl.backend.gl.backend import GLBackend
+from picogl.backend.gl.enums import GLIndexType, GLNumeric
 from picogl.backend.gl.capability import (
     GLBlendFactor,
     GLFixedFunctionCapability,
@@ -56,7 +57,7 @@ from picogl.backend.state import (
     RenderStateApplier,
     gl_value,
 )
-from picogl.core.polygon.mode import PolygonMode, gl_set_polygon_mode
+from picogl.core.polygon.mode import gl_set_polygon_mode
 from picogl.core.rgbcolor import RGBAColor
 from picogl.core.viewport import Viewport
 
@@ -73,7 +74,7 @@ class _RecordingRaster:
 
     def apply(self, state):
         self.set_line_width(state.line_width)
-        self.set_polygon_mode(GLFace.FRONT_AND_BACK, gl_value(state.gl_polygon_mode))
+        self.set_polygon_mode(GLFace.FRONT_AND_BACK, gl_value(state.polygon_mode))
         if state.polygon_offset != (0.0, 0.0):
             self.calls.append(("polygon_offset", state.polygon_offset))
         if state.point_size is not None:
@@ -119,6 +120,29 @@ class _RecordingCapabilities:
         self.calls.append(("enabled", cap, enabled))
 
 
+class _FakeGeometry:
+    def __init__(self, binding, backend):
+        self.binding = binding
+        self._backend = backend
+
+    def draw_gpu_mesh(self, mesh, mode):
+        self._backend.calls.append(("draw_gpu_mesh", mesh, mode))
+
+
+class FakeBinding:
+    def upload(self, mesh):
+        return mesh
+
+
+class RecordingBinding:
+    def __init__(self):
+        self.calls = []
+
+    def upload(self, mesh):
+        self.calls.append(("upload", mesh))
+        return mesh
+
+
 class RecordingBackend:
     def __init__(self):
         self.calls = []
@@ -126,6 +150,7 @@ class RecordingBackend:
         self.depth = _RecordingDepth(self.calls)
         self.raster = _RecordingRaster(self.calls)
         self.capabilities = _RecordingCapabilities(self.calls)
+        self.geometry = _FakeGeometry(FakeBinding(), self)
 
     def enable(self, cap):
         self.calls.append(("enable", cap))
@@ -147,25 +172,6 @@ class RecordingBackend:
 
     def bind_texture(self, texture_id):
         self.calls.append(("bind_texture", texture_id))
-
-    def draw_mesh(self, mesh, mode):
-        self.calls.append(("draw_mesh", mesh, mode))
-
-
-class FakeBinding:
-    def bind_mesh(self, mesh):
-        pass
-
-    def draw(self, mesh, mode):
-        pass
-
-
-class RecordingBinding:
-    def __init__(self):
-        self.calls = []
-
-    def bind_mesh(self, mesh):
-        self.calls.append(("bind_mesh", mesh))
 
     def draw(self, mesh, mode):
         self.calls.append(("draw", mesh, mode))
@@ -294,7 +300,7 @@ class TestRenderStateApplier(unittest.TestCase):
 
 
 class TestDrawCommand(unittest.TestCase):
-    def test_draw_command_uses_backend_state_texture_and_draw_mesh(self):
+    def test_draw_command_uses_backend_state_texture_and_draw_gpu_mesh(self):
         backend = RecordingBackend()
         mesh = object()
         state = RenderState(blend=True)
@@ -307,7 +313,7 @@ class TestDrawCommand(unittest.TestCase):
             [
                 ("apply_state", state),
                 ("bind_texture", 7),
-                ("draw_mesh", mesh, GL_LINE),
+                ("draw_gpu_mesh", mesh, GL_LINE),
             ],
         )
 
@@ -438,13 +444,13 @@ class TestDrawCommand(unittest.TestCase):
 
         with (
             patch("picogl.backend.gl.driver.capability.gl_enable") as enable,
-            patch("picogl.backend.gl.driver.capability.glDisable") as disable,
+            patch("picogl.backend.gl.driver.capability.gl_disable") as disable,
             patch(
-                "picogl.backend.gl.driver.capability.glIsEnabled", return_value=True
+                "picogl.backend.gl.driver.capability.gl_is_enabled", return_value=True
             ) as is_enabled,
             patch("picogl.backend.gl.driver.depth.glDepthMask") as depth_mask,
             patch("picogl.backend.gl.driver.depth.glDepthFunc") as depth_func,
-            patch("picogl.backend.gl.driver.blend.glBlendFunc") as blend_func,
+            patch("picogl.backend.gl.driver.blend.gl_blend_func") as blend_func,
         ):
             capabilities.enable(GL_CULL_FACE)
             capabilities.disable(GL_LIGHTING)
@@ -480,7 +486,7 @@ class TestDrawCommand(unittest.TestCase):
             patch.object(backend.depth, "set_depth_func_gl_less") as set_depth_func,
             patch.object(backend.blend, "set_blend") as set_blend,
             patch.object(backend.blend, "set_blend_func") as set_blend_func,
-            patch.object(backend.blend, "setup_blending") as setup_blending,
+            patch.object(backend.blend, "set_alpha_blending") as set_alpha_blending,
         ):
             backend.capabilities.enable(GL_CULL_FACE)
             backend.capabilities.disable(GL_LIGHTING)
@@ -502,7 +508,7 @@ class TestDrawCommand(unittest.TestCase):
         set_depth_func.assert_called_once_with()
         set_blend.assert_called_once_with(True)
         set_blend_func.assert_called_once_with(GL_ONE, GL_ZERO)
-        setup_blending.assert_called_once_with()
+        set_alpha_blending.assert_called_once_with()
         self.assertEqual(
             set_enabled.call_args_list,
             [
@@ -525,7 +531,7 @@ class TestDrawCommand(unittest.TestCase):
             patch.object(backend.raster, "set_polygon_offset") as set_polygon_offset,
         ):
             backend.raster.set_line_width(2.0)
-            gl_set_polygon_mode(GLMaterialFace.FRONT_AND_BACK, GL_LINE)
+            backend.raster.set_polygon_mode(GLFace.FRONT_AND_BACK, GL_LINE)
             backend.raster.set_point_size(3.0)
             backend.raster.set_clamped_point_size(4.0)
             backend.raster.set_polygon_offset(-1.0, -1.0)
@@ -555,7 +561,7 @@ class TestDrawCommand(unittest.TestCase):
             patch(
                 "picogl.backend.legacy.core.camera.projection_state.glu_perspective"
             ) as perspective,
-            patch("picogl.backend.legacy.core.pipeline.gl_translatef") as translate,
+            patch("picogl.backend.legacy.core.pipeline.gl_translate_f") as translate,
             patch("picogl.backend.legacy.core.pipeline.gl_light_fv") as lightfv,
             patch("picogl.backend.legacy.core.pipeline.gl_material_fv") as materialfv,
             patch("picogl.backend.legacy.core.pipeline.gl_material_f") as materialf,
@@ -633,35 +639,40 @@ class TestDrawCommand(unittest.TestCase):
         )
         set_material.assert_called_once_with(GLMaterialFace.FRONT_AND_BACK, material)
 
-    def test_geometry_driver_delegates_to_binding_and_draw_elements(self):
+    def test_geometry_driver_delegates_to_draw_gpu_mesh_and_draw_elements(self):
         binding = RecordingBinding()
         geometry = GLGeometryDriver(binding)
-        mesh = object()
+        gpu_mesh = MagicMock()
 
         with (
             patch(
                 "picogl.backend.gl.driver.geometry.gl_draw_elements"
             ) as draw_elements,
             patch("picogl.backend.gl.driver.geometry.gl_draw_arrays") as draw_arrays,
-            patch("picogl.backend.gl.driver.geometry.glBindVertexArray") as bind_vao,
+            patch(
+                "picogl.backend.gl.driver.geometry.gl_bind_vertex_array"
+            ) as bind_vao,
         ):
-            geometry.draw_mesh(mesh, GL_LINE)
+            geometry.draw_gpu_mesh(gpu_mesh, GL_LINE)
             geometry.draw_elements(GL_LINE, [0, 1, 2])
             geometry.draw_bound_elements(GL_LINE, 4, GL_UNSIGNED_INT, None)
             geometry.draw_arrays(GL_LINE, 2, 5)
             geometry.draw_arrays_bound_vao(9, GL_LINE, 1, 6)
 
-        self.assertEqual(binding.calls, [("bind_mesh", mesh), ("draw", mesh, GL_LINE)])
+        gpu_mesh.bind.assert_called_once()
+        gpu_mesh.draw.assert_called_once_with(GL_LINE)
+        gpu_mesh.unbind.assert_called_once()
+        self.assertEqual(binding.calls, [])
         self.assertEqual(
             draw_elements.call_args_list,
             [
-                call(GL_LINE, 3, GL_UNSIGNED_INT, [0, 1, 2]),
-                call(GL_LINE, 4, GL_UNSIGNED_INT, None),
+                call(3, GLIndexType.UNSIGNED_INT, GL_LINE, pointer=[0, 1, 2]),
+                call(4, GL_UNSIGNED_INT, GL_LINE, pointer=None),
             ],
         )
         self.assertEqual(
             draw_arrays.call_args_list,
-            [call(GL_LINE, 2, 5), call(GL_LINE, 1, 6)],
+            [call(5, GL_LINE, first=2), call(6, GL_LINE, first=1)],
         )
         self.assertEqual(bind_vao.call_args_list, [call(9), call(0)])
 
@@ -672,7 +683,7 @@ class TestDrawCommand(unittest.TestCase):
         with (
             patch("picogl.backend.gl.driver.texture.gl_bind_texture") as bind_texture,
             patch(
-                "picogl.backend.gl.driver.texture.glDeleteTextures"
+                "picogl.backend.gl.driver.texture.gl_delete_textures"
             ) as delete_textures,
         ):
             handle = textures.create_texture(4, 5, data=None)
@@ -685,7 +696,7 @@ class TestDrawCommand(unittest.TestCase):
         )
         self.assertEqual(driver.calls[0][1].spec.width, 4)
         self.assertEqual(driver.calls[0][1].spec.height, 5)
-        bind_texture.assert_called_once_with(GL_TEXTURE_2D, 7)
+        bind_texture.assert_called_once_with(7, GL_TEXTURE_2D)
         delete_textures.assert_called_once_with([7])
 
     def test_legacy_attribute_binder_delegates_to_client_state_calls(self):
@@ -694,13 +705,19 @@ class TestDrawCommand(unittest.TestCase):
 
         with (
             patch(
-                "picogl.wrappers.client_state.gl_enable_legacy_client_state"
+                "picogl.backend.legacy.core.attribute_binder.gl_enable_legacy_client_state"
             ) as enable_client,
-            patch("picogl.wrappers.pointer.gl_vertex_array_pointer") as vertex_pointer,
-            patch("picogl.wrappers.pointer.gl_normal_array_pointer") as normal_pointer,
-            patch("picogl.wrappers.pointer.gl_color_array_pointer") as color_pointer,
             patch(
-                "picogl.wrappers.pointer.gl_texcoord_array_pointer"
+                "picogl.backend.legacy.core.attribute_binder.gl_vertex_array_pointer"
+            ) as vertex_pointer,
+            patch(
+                "picogl.backend.legacy.core.attribute_binder.gl_normal_array_pointer"
+            ) as normal_pointer,
+            patch(
+                "picogl.backend.legacy.core.attribute_binder.gl_color_array_pointer"
+            ) as color_pointer,
+            patch(
+                "picogl.backend.legacy.core.attribute_binder.gl_texcoord_array_pointer"
             ) as texcoord_pointer,
         ):
             binder.enable_vertex_array()
@@ -722,16 +739,16 @@ class TestDrawCommand(unittest.TestCase):
             ],
         )
         vertex_pointer.assert_called_once_with(
-            pointer=data, size=3, num_type=GL_FLOAT, stride=0
+            pointer=data, size=3, num_type=GLNumeric.FLOAT
         )
         normal_pointer.assert_called_once_with(
-            pointer=data, num_type=GL_FLOAT, stride=0
+            pointer=data, num_type=GLNumeric.FLOAT
         )
         color_pointer.assert_called_once_with(
-            pointer=data, size=4, num_type=GL_FLOAT, stride=0
+            pointer=data, size=4, num_type=GLNumeric.FLOAT
         )
         texcoord_pointer.assert_called_once_with(
-            pointer=data, size=2, num_type=GL_FLOAT, stride=0
+            pointer=data, size=2, num_type=GLNumeric.FLOAT
         )
 
     def test_glbackend_geometry_texture_facades_and_attribute_subsystem(self):
@@ -740,7 +757,7 @@ class TestDrawCommand(unittest.TestCase):
         data = object()
 
         with (
-            patch.object(backend.geometry, "draw_mesh") as draw_mesh,
+            patch.object(backend.geometry, "draw_gpu_mesh") as draw_gpu_mesh,
             patch.object(backend.geometry, "draw_elements") as draw_elements,
             patch.object(
                 backend.geometry, "draw_bound_elements"
@@ -778,7 +795,7 @@ class TestDrawCommand(unittest.TestCase):
                 backend.attributes, "set_texcoord_pointer"
             ) as set_texcoord_pointer,
         ):
-            backend.geometry.draw_mesh(mesh, GL_LINE)
+            backend.geometry.draw_gpu_mesh(mesh, GL_LINE)
             backend.geometry.draw_elements(GL_LINE, [0, 1, 2])
             backend.geometry.draw_bound_elements(GL_LINE, 4, GL_UNSIGNED_INT, None)
             backend.geometry.draw_arrays(GL_LINE, 1, 6)
@@ -795,7 +812,7 @@ class TestDrawCommand(unittest.TestCase):
             backend.attributes.enable_texcoord_array()
             backend.attributes.set_texcoord_pointer(data)
 
-        draw_mesh.assert_called_once_with(mesh, GL_LINE)
+        draw_gpu_mesh.assert_called_once_with(mesh, GL_LINE)
         draw_elements.assert_called_once_with(GL_LINE, [0, 1, 2])
         draw_bound_elements.assert_called_once_with(GL_LINE, 4, GL_UNSIGNED_INT, None)
         draw_arrays.assert_called_once_with(GL_LINE, 1, 6)
@@ -818,11 +835,11 @@ class TestDrawCommand(unittest.TestCase):
         with (
             patch("picogl.backend.gl.driver.frame.gl_viewport") as viewport,
             patch(
-                "picogl.backend.legacy.core.pipeline.glLoadIdentity"
+                "picogl.backend.legacy.core.pipeline.gl_load_identity"
             ) as load_identity,
-            patch("picogl.backend.legacy.core.pipeline.glTranslatef") as translate,
-            patch("picogl.backend.legacy.core.pipeline.glLightfv") as lightfv,
-            patch("picogl.backend.gl.driver.frame.glClearColor") as clear_color,
+            patch("picogl.backend.legacy.core.pipeline.gl_translate_f") as translate,
+            patch("picogl.backend.legacy.core.pipeline.gl_light_fv") as lightfv,
+            patch("picogl.backend.gl.driver.frame.gl_clear_color") as clear_color,
         ):
             backend.frame.set_viewport(Viewport(1, 2, 3, 4))
             backend.legacy.load_identity()
@@ -833,15 +850,19 @@ class TestDrawCommand(unittest.TestCase):
         viewport.assert_called_once_with(1, 2, 3, 4)
         load_identity.assert_called_once_with()
         translate.assert_called_once_with(1.0, 2.0, 3.0)
-        lightfv.assert_called_once_with(GL_LIGHT0, GL_POSITION, [0.0, 0.0, 10.0, 1.0])
-        clear_color.assert_called_once_with(0.1, 0.2, 0.3, 1.0)
+        lightfv.assert_called_once_with(
+            light=GL_LIGHT0,
+            param=GLLightParameter.POSITION,
+            position=[0.0, 0.0, 10.0, 1.0],
+        )
+        clear_color.assert_called_once_with((0.1, 0.2, 0.3, 1.0))
 
     def test_glbackend_applies_clip_state(self):
         backend = GLBackend(binding=FakeBinding())
         clip = GLClipPlaneState(enabled0=True, enabled1=False)
 
-        with patch.object(clip, "apply") as apply:
-            backend.clip.apply(clip)
+        with patch.object(GLClipPlaneState, "apply") as apply:
+            backend.apply_clip_state(clip)
 
         self.assertIs(backend.clip, clip)
         apply.assert_called_once_with(backend.state_manager)

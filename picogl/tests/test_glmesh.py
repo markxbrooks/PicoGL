@@ -34,7 +34,6 @@ import unittest
 from unittest.mock import MagicMock, call, patch
 
 import numpy as np
-from OpenGL.raw.GL.VERSION.GL_1_0 import GL_TRIANGLES, GL_UNSIGNED_INT
 from picogl.core.rgbcolor import RGBTuple
 from picogl.gpu.buffers.attributes import AttributeSpec
 from picogl.renderer.glmesh import GLMesh
@@ -152,9 +151,9 @@ class TestGLMesh(unittest.TestCase):
 
     def test_initialization_data_type_conversion(self):
         """Test that data is properly converted to correct types."""
-        # Test with different input types
-        int_vertices = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.int32)
-        int_faces = np.array([0, 1], dtype=np.int32)
+        # Test with different input types (faces must be triangle multiples)
+        int_vertices = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=np.int32)
+        int_faces = np.array([0, 1, 2], dtype=np.int32)
 
         mesh = GLMesh(vertices=int_vertices, faces=int_faces)
 
@@ -203,8 +202,8 @@ class TestGLMesh(unittest.TestCase):
         np.testing.assert_array_equal(glmesh.vertices, self.test_vertices)
         np.testing.assert_array_equal(glmesh.indices, self.test_faces)
 
-        # Test default values
-        expected_colors = np.tile(RGBTuple.BLUE, (4, 1)).astype(np.float32)
+        # MeshData pads missing colours to zeros; GLMesh keeps that payload.
+        expected_colors = np.zeros((4, 3), dtype=np.float32)
         np.testing.assert_array_equal(glmesh.colors, expected_colors)
 
     def test_from_mesh_data_without_uvs(self):
@@ -215,8 +214,7 @@ class TestGLMesh(unittest.TestCase):
             colors=self.test_colors,
             normals=self.test_normals,
         )
-        # Remove uvs attribute
-        delattr(mesh_data, "uvs")
+        self.assertIsNone(mesh_data.texcoords)
 
         glmesh = GLMesh.from_mesh_data(mesh_data)
 
@@ -317,13 +315,14 @@ class TestGLMesh(unittest.TestCase):
         mock_vao.__enter__.assert_called_once()
 
     def test_bind_without_upload(self):
-        """Test bind method without upload raises error."""
+        """bind() lazily uploads when no VAO exists yet."""
         mesh = GLMesh(vertices=self.test_vertices, faces=self.test_faces)
-
-        with self.assertRaises(RuntimeError) as context:
+        mock_vao = MagicMock()
+        with patch("picogl.renderer.glmesh.VertexArrayObject", return_value=mock_vao):
             mesh.bind()
 
-        self.assertIn("GLMesh not uploaded", str(context.exception))
+        self.assertIs(mesh.vao, mock_vao)
+        mock_vao.__enter__.assert_called_once()
 
     def test_unbind_with_vao(self):
         """Test unbind method with VAO."""
@@ -391,47 +390,39 @@ class TestGLMesh(unittest.TestCase):
         mesh.vao = mock_vao
         mesh.index_count = len(self.test_faces)
 
-        with patch("picogl.renderer.glmesh.glDrawElements") as mock_draw:
+        with patch("picogl.renderer.glmesh.execute_draw_spec") as mock_draw:
             mesh.draw()
 
-        # Test VAO context manager was used
-        mock_vao.__enter__.assert_called_once()
-        mock_vao.__exit__.assert_called_once()
-
-        # Test draw call was made
-        mock_draw.assert_called_once_with(
-            GL_TRIANGLES,
-            len(self.test_faces),
-            GL_UNSIGNED_INT,
-            mock_draw.call_args[0][3],  # ctypes.c_void_p(0)
-        )
+        mock_draw.assert_called_once()
+        args, _kwargs = mock_draw.call_args
+        self.assertIs(args[0], mock_vao)
+        self.assertEqual(args[1].count, len(self.test_faces))
 
     def test_draw_without_upload(self):
-        """Test draw method without upload handles error."""
+        """draw() requires an uploaded VAO and raises if missing."""
         mesh = GLMesh(vertices=self.test_vertices, faces=self.test_faces)
 
-        # The draw method catches exceptions and prints them instead of raising
-        with patch("builtins.print") as mock_print:
+        with self.assertRaises(RuntimeError) as context:
             mesh.draw()
 
-        # Should print the error message
-        mock_print.assert_called_once()
+        self.assertIn("GLMesh not uploaded", str(context.exception))
 
     def test_draw_with_exception_handling(self):
-        """Test draw method with exception handling."""
+        """Draw errors from execute_draw_spec propagate to the caller."""
         mesh = GLMesh(vertices=self.test_vertices, faces=self.test_faces)
 
-        # Mock VAO that raises exception
         mock_vao = MagicMock()
-        mock_vao.__enter__.side_effect = Exception("OpenGL error")
         mesh.vao = mock_vao
         mesh.index_count = len(self.test_faces)
 
-        # Should not raise exception, but print it
-        with patch("builtins.print") as mock_print:
-            mesh.draw()
+        with patch(
+            "picogl.renderer.glmesh.execute_draw_spec",
+            side_effect=Exception("OpenGL error"),
+        ):
+            with self.assertRaises(Exception) as context:
+                mesh.draw()
 
-        mock_print.assert_called_once()
+        self.assertIn("OpenGL error", str(context.exception))
 
     def test_vertex_count_calculation(self):
         """Test vertex count calculation."""
@@ -454,13 +445,16 @@ class TestGLMesh(unittest.TestCase):
         self.assertEqual(mesh.vertices.shape[1], 3)  # Should be (N, 3)
         self.assertEqual(mesh.indices.ndim, 1)  # Should be 1D
 
-        # Test with different vertex counts
-        vertices_2 = np.array([[0, 0, 0], [1, 1, 1]], dtype=np.float32)
+        # Non-triangle index counts are rejected.
+        vertices_2 = np.array([[0, 0, 0], [1, 1, 1], [2, 2, 2]], dtype=np.float32)
         faces_2 = np.array([0, 1], dtype=np.uint32)
+        with self.assertRaises(ValueError):
+            GLMesh(vertices=vertices_2, faces=faces_2)
 
-        mesh_2 = GLMesh(vertices=vertices_2, faces=faces_2)
-        self.assertEqual(mesh_2.vertices.shape[0], 2)
-        self.assertEqual(mesh_2.colors.shape[0], 2)  # Colors should match vertex count
+        faces_ok = np.array([0, 1, 2], dtype=np.uint32)
+        mesh_2 = GLMesh(vertices=vertices_2, faces=faces_ok)
+        self.assertEqual(mesh_2.vertices.shape[0], 3)
+        self.assertEqual(mesh_2.colors.shape[0], 3)
 
     def test_default_color_generation(self):
         """Test default colour generation."""
@@ -500,12 +494,12 @@ class TestGLMesh(unittest.TestCase):
         # Create GLMesh from MeshData
         glmesh = GLMesh.from_mesh_data(mesh_data)
 
-        # Test data consistency - GLMesh reshapes data to (N, 3) while MeshData keeps it flat
-        np.testing.assert_array_equal(glmesh.vertices.reshape(-1), mesh_data.vertices)
+        # Both MeshData and GLMesh keep (N, 3) / (N, 2) attribute layouts
+        np.testing.assert_array_equal(glmesh.vertices, mesh_data.vertices)
         np.testing.assert_array_equal(glmesh.indices, mesh_data.indices)
-        np.testing.assert_array_equal(glmesh.colors.reshape(-1), mesh_data.colors)
-        np.testing.assert_array_equal(glmesh.normals.reshape(-1), mesh_data.normals)
-        np.testing.assert_array_equal(glmesh.uvs.reshape(-1), mesh_data.texcoords)
+        np.testing.assert_array_equal(glmesh.colors, mesh_data.colors)
+        np.testing.assert_array_equal(glmesh.normals, mesh_data.normals)
+        np.testing.assert_array_equal(glmesh.uvs, mesh_data.texcoords)
 
     def test_upload_vbo_parameters(self):
         """Test that VBOs are added with correct parameters."""

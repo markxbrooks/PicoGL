@@ -81,3 +81,24 @@ def test_include_dirs_are_registered_once(tmp_path: Path) -> None:
     assert includes.include_dirs() == before + (tmp_path.resolve(),)
     remove_include_dir(tmp_path)
     assert includes.include_dirs() == before
+
+
+def test_load_fragment_and_vertex_searches_shader_root(tmp_path: Path) -> None:
+    """ShaderRegistry-style loads find ``common/`` under the tree root."""
+    from picogl.shaders.load import load_fragment_and_vertex_for_shader_type
+
+    src = tmp_path / "src"
+    (src / "atoms").mkdir(parents=True)
+    (src / "common").mkdir()
+    (src / "common" / "depth_cue.glsl").write_text("float cue;\n")
+    (src / "atoms" / "vertex.glsl").write_text("#version 330 core\nvoid main() {}\n")
+    (src / "atoms" / "fragment.glsl").write_text(
+        '#version 330 core\n#include "common/depth_cue.glsl"\nvoid main() {}\n'
+    )
+
+    vertex_src, fragment_src = load_fragment_and_vertex_for_shader_type(
+        "atoms", str(tmp_path)
+    )
+    assert "void main()" in vertex_src
+    assert "float cue;" in fragment_src
+    assert '#include "common/depth_cue.glsl"' not in fragment_src

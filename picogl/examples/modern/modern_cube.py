@@ -10,7 +10,7 @@ if sys.platform.startswith("linux"):
 from picogl.examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
 from picogl.globals import PICOGL_EXAMPLES_DIR
 from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import RenderWindow
 
 BASE_DIR = Path(__file__).resolve().parent
 GLSL_DIR = PICOGL_EXAMPLES_DIR / "glsl" / "tu01"

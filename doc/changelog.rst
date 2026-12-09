@@ -3,6 +3,22 @@ Changelog
 
 All notable changes to PicoGL will be documented in this file.
 
+Version 0.3.0
+-------------
+
+**Breaking**
+* Public API frozen under ``picogl``, ``picogl.modern``, and ``picogl.legacy``
+* Removed ``GLPipeline``, ``GLBackend.pipeline``, and per-frame ``bind_mesh`` / ``draw_mesh`` shims
+* Removed PicoGL hard dependencies on MoLib / ElMo for core imports
+* ``MeshData.bind`` / ``draw`` / ``draw_legacy`` emit deprecation warnings
+
+**Added**
+* Structured ``RenderPass`` geometry path (``pipeline`` + ``gpu_mesh`` + ``mode``)
+* Ownership, geometry lifecycle, render-state, and OpenGL comparison docs
+* ``picogl.errors`` exception types
+* ``close()`` aliases on GPU resources
+* Pytest CI workflow
+
 Version 1.0.0 (2025-01-06)
 --------------------------
 
@@ -46,7 +62,7 @@ Version 1.0.0 (2025-01-06)
 * Development documentation
 
 **Compatibility**
-* Python 3.7+
+* Python 3.8+
 * Windows, macOS, Linux
 * OpenGL 1.x, 2.x, 3.3+
 * Cross-platform compatibility

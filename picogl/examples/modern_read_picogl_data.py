@@ -20,7 +20,7 @@ if sys.platform.startswith("linux"):
 
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
 from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import RenderWindow
 
 
 def load_picogl_data_file(file_path: str):

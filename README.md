@@ -3,6 +3,8 @@
 ![PicoGL_Mascot](PicoGL_Mascot_320.png)
 Peacock with goggles, geddit? 😊
 
+[![Tests](https://github.com/markxbrooks/PicoGL/actions/workflows/tests.yml/badge.svg)](https://github.com/markxbrooks/PicoGL/actions/workflows/tests.yml)
+
 **PicoGL** is a lightweight, Pythonic wrapper around Modern (and some Legacy) OpenGL — designed to make GPU programming simple, readable, and fun without sacrificing low-level control.
 
 Whether you’re building interactive visualizations, scientific simulations, or games for fun, PicoGL gives you a clean, high-level API to work with shaders, buffers, and pipelines — while still letting you drop down to raw OpenGL when you need it.
@@ -33,7 +35,20 @@ or for an editable version:
 ```bash
     pip install -e .
 ```
-PyPi version coming soon!
+Requires **Python 3.8+**, system OpenGL drivers, and optionally **freeglut**/GLUT
+(for GLUT windows) or **PyQt5/PyQt6** (for Qt backends).
+
+Version source of truth: `picogl.project.__version__` (currently **0.3.0**).
+
+### Platform matrix
+
+| Component | Linux | macOS | Windows |
+|-----------|-------|-------|---------|
+| Core / PyOpenGL | yes | yes | yes |
+| GLUT examples (`freeglut` / system GLUT) | yes | yes (Apple GLUT / freeglut) | yes (freeglut) |
+| Qt backends | optional PyQt6 | optional PyQt6 | optional PyQt6 |
+| Modern shader path | OpenGL 3.3+ | Core profile / limited | OpenGL 3.3+ |
+| Legacy fixed-function path | yes | yes (compatibility) | yes |
 
 ## 🖥️ No Shaders, No Problem!!
 On MacOS, Modern OpenGL (With Vertex and Pixel Shaders) has been deprecated for a while.
@@ -92,15 +107,17 @@ Found in the Examples directory, with mouse control
 
 from pathlib import Path
 from typing import NoReturn
-from examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
-from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+
+from picogl import MeshData, RenderWindow, VertexArrayObject, RendererBase
+from picogl.examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
+from picogl.renderer import GLResourceRegistry
+from picogl.ui import TextureWindow
 
 GLSL_DIR = Path(__file__).parent / "glsl" / "tu01"
 
 
 def main() -> NoReturn:
-    """Set up the colored object dat and show it"""
+    """Set up the colored object data and show it."""
     data = MeshData.from_raw(vertices=g_vertex_buffer_data, colors=g_color_buffer_data)
     render_window = RenderWindow(
         width=800, height=600, title="Cube window", data=data, glsl_dir=GLSL_DIR
@@ -111,24 +128,32 @@ def main() -> NoReturn:
 
 if __name__ == "__main__":
     main()
-
 ```
-### 🎨With a corresponding renderer
+
+### Public API
+
+Prefer the frozen import surface (see `doc/public_api.rst`):
+
+```python
+from picogl import MeshData, RenderWindow, VertexArrayObject, ModernBinding
+from picogl.modern import ShaderPipeline, ModernMesh
+from picogl.legacy import LegacyPipeline, LegacyMesh
+from picogl.ui import TextureWindow
+```
+
+### With a corresponding renderer
 
 ```python
 from OpenGL.raw.GL.VERSION.GL_1_0 import GL_TRIANGLES
 
-from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
-from picogl.renderer import GLResourceRegistry, MeshData, RendererBase
+from picogl import MeshData, RendererBase, VertexArrayObject
+from picogl.renderer import GLResourceRegistry
 
 
 class ObjectRenderer(RendererBase):
-    """ Basic renderer class """
+    """Basic renderer class."""
 
-    def __init__(self,
-                 context: GLResourceRegistry,
-                 data: MeshData,
-                 glsl_dir: str):
+    def __init__(self, context: GLResourceRegistry, data: MeshData, glsl_dir: str):
         super().__init__()
         self.context, self.data = context, data
         self.glsl_dir = glsl_dir
@@ -136,54 +161,48 @@ class ObjectRenderer(RendererBase):
 
     def initialize_shaders(self):
         """Load and compile shaders."""
-        self.context.create_shader_program(vertex_source_file="vertex.glsl",
-                                           fragment_source_file="fragment.glsl",
-                                           glsl_dir=self.glsl_dir)
+        self.context.create_shader_program(
+            vertex_source_file="vertex.glsl",
+            fragment_source_file="fragment.glsl",
+            glsl_dir=self.glsl_dir,
+        )
 
     def initialize_buffers(self):
         """Create VAO and VBOs once."""
         if self.context.vaos is None:
             self.context.vaos = {}
         self.context.vaos["cube"] = cube_vao = VertexArrayObject()
-        cube_vao.add_vbo(index=0, data=self.data.CUBE_DATA, size=3)
+        cube_vao.add_vbo(index=0, data=self.data.vertices, size=3)
         cube_vao.add_vbo(index=1, data=self.data.colors, size=3)
         if self.data.normals is not None:
             cube_vao.add_vbo(index=2, data=self.data.normals, size=3)
 
     def render(self) -> None:
-        """
-        render dispatcher
-        :return: None
-        """
         if self.show_model:
             self._draw_model()
-        # Add more conditions and corresponding draw functions as needed
         self._finalize_render()
 
     def _draw_model(self):
-        """Draw the model_matrix"""
         cube_vao = self.context.vaos["cube"]
         shader = self.context.shader
         with shader, cube_vao:
             shader.uniform("mvp_matrix", self.context.mvp_matrix)
             shader.uniform("model_matrix", self.context.model_matrix)
             cube_vao.draw(mode=GL_TRIANGLES, index_count=self.data.vertex_count)
-
 ```
-## ␨ Textured object
+
+## Textured object
 ![texture](texture.PNG)
 
 ```python
-"""
-Demonstrating texture - compare to tu02_texture_without_normal.py
-"""
+"""Demonstrating texture — compare to tu02_texture_without_normal.py."""
 
 from pathlib import Path
 from typing import NoReturn
 
-from examples import g_vertex_buffer_data, g_uv_buffer_data
-from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.texture import TextureWindow
+from picogl import MeshData
+from picogl.examples.data.cube_data import g_uv_buffer_data, g_vertex_buffer_data
+from picogl.ui import TextureWindow
 
 BASE_DIR = Path(__file__).resolve().parent
 GLSL_DIR = BASE_DIR / "glsl" / "tu02"
@@ -199,6 +218,7 @@ def main() -> NoReturn:
         data=cube_data,
         base_dir=BASE_DIR,
         glsl_dir=GLSL_DIR,
+        use_texture=True,
     )
     render_window.initialize()
     render_window.run()
@@ -208,7 +228,7 @@ if __name__ == "__main__":
     main()
 ```
 
-## 🫖 Teapot object
+## Teapot object
 ![teapot](newell_teapot.PNG)
 
 ```python
@@ -216,8 +236,7 @@ if __name__ == "__main__":
 
 from pathlib import Path
 
-from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import MeshData, RenderWindow
 from picogl.utils.loader.object import ObjectLoader
 
 GLSL_DIR = Path(__file__).parent / "glsl" / "teapot"
@@ -231,7 +250,7 @@ def main():
     data = MeshData.from_raw(
         vertices=teapot_data.vertices,
         normals=teapot_data.normals,
-        colors=([[1.0, 0.0, 0.0]] * (len(teapot_data.vertices) // 3))
+        colors=([[1.0, 0.0, 0.0]] * (len(teapot_data.vertices) // 3)),
     )
     render_window = RenderWindow(
         width=800,
@@ -245,7 +264,6 @@ def main():
 
 
 if __name__ == "__main__":
-    """Run the main function."""
     main()
 ```
 

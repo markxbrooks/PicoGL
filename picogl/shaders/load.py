@@ -4,22 +4,28 @@ Shader utilities
 
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 from picogl.globals import PICOGL_SHADER_SRC_DIRECTORY
-from picogl.shaders.includes import resolve_includes
+from picogl.shaders.includes import include_dirs, resolve_includes
 
 # from picoui.resources import resource_path
 
 
 def load_shader_source_string(
-    file_name: str | Path, directory: Optional[str] = None
+    file_name: str | Path,
+    directory: Optional[str] = None,
+    *,
+    search_dirs: Optional[Iterable[str | Path]] = None,
 ) -> str:
     """
     Loads a shader_manager.current_shader_program source file as a string.
 
     :param file_name: Shader file name (e.g., "atoms_vertex.glsl").
     :param directory: Optional base shader_directory; defaults to script's shader_directory.
+    :param search_dirs: Extra ``#include`` roots after the file's own directory.
+        When omitted, registered :func:`~picogl.shaders.includes.include_dirs`
+        are used.
     :return: Shader source code.
     :raises RuntimeError: If file not found or unreadable.
     """
@@ -31,7 +37,9 @@ def load_shader_source_string(
 
     try:
         with open(path, encoding="utf-8") as f:
-            return resolve_includes(f.read(), source_path=path)
+            return resolve_includes(
+                f.read(), source_path=path, search_dirs=search_dirs
+            )
     except FileNotFoundError as ex:
         if Path(path).is_file():  # the shader exists: an include is missing
             raise RuntimeError(f"❌ {ex}") from ex
@@ -80,10 +88,21 @@ def load_fragment_and_vertex_for_shader_type(
     else:
         root = base_dir
 
+    # ``#include "common/...."`` is relative to the shader tree root (e.g.
+    # ``elmo/glsl/src``), not the per-type folder (``atoms/``, ``bonds/``).
+    # Search root first, then any directories registered via add_include_dir.
+    include_search = (root.resolve(),) + tuple(
+        d for d in include_dirs() if d != root.resolve()
+    )
+
     vert_path = root / get_shader_path(shader_type_value, ShaderSourceType.vertex)
     frag_path = root / get_shader_path(shader_type_value, ShaderSourceType.fragment)
-    vertex_src = load_shader_source_string(str(vert_path))
-    fragment_src = load_shader_source_string(str(frag_path))
+    vertex_src = load_shader_source_string(
+        str(vert_path), search_dirs=include_search
+    )
+    fragment_src = load_shader_source_string(
+        str(frag_path), search_dirs=include_search
+    )
     return vertex_src, fragment_src
 
 

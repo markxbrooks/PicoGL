@@ -20,7 +20,7 @@ The ``VertexArrayObject`` class manages OpenGL Vertex Array Objects (VAOs) for m
 
 .. code-block:: python
 
-   from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
+   from picogl import VertexArrayObject
    
    # Create VAO
    vao = VertexArrayObject()
@@ -219,7 +219,7 @@ Creating Buffers
 
 .. code-block:: python
 
-   from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
+   from picogl import VertexArrayObject
    
    # Create VAO
    vao = VertexArrayObject()

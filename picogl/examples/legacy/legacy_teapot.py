@@ -4,7 +4,7 @@ from pathlib import Path
 
 from picogl.globals import PICOGL_EXAMPLES_DIR
 from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import RenderWindow
 from picogl.utils.loader.object import ObjectLoader
 
 BASE_DIR = Path(__file__).resolve().parent.parent

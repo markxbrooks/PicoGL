@@ -41,16 +41,16 @@ class VertexBufferGroup(VertexBase):
     """Container for legacy VBOs, mimicking VAO interface."""
 
     LEGACY_ATTR_BINDINGS = {
-        VertexBufferRole.VBO: (GLClientState.VERTEX, gl_vertex_pointer_from_spec),
-        VertexBufferRole.NBO: (GLClientState.NORMAL, gl_normal_pointer_from_spec),
-        VertexBufferRole.CBO: (GLClientState.COLOR, gl_color_pointer_from_spec),
+        VertexBufferRole.VBO: GLClientState.VERTEX,
+        VertexBufferRole.NBO: GLClientState.NORMAL,
+        VertexBufferRole.CBO: GLClientState.COLOR,
     }
 
     def __init__(self, draw_mode: GLDrawMode = GLDrawMode.LINE_STRIP):
         super().__init__()
         self._index_count = None
         self.handle = 0  # compat shim, not a real VAO handle
-        # self.vao = None  # compat shim, not a real VAO
+        self.vao = None  # compat shim, not a real VAO
         self.layout: Optional[LayoutDescriptor] = None
         self.named_vbos: dict[VertexBufferRole | str, LegacyVBO] = {}
         self.draw_mode: GLDrawMode = draw_mode
@@ -60,6 +60,21 @@ class VertexBufferGroup(VertexBase):
             VBOAttrs.EBO: LegacyEBO,
             VBOAttrs.NBO: LegacyNormalVBO,
         }
+
+    @staticmethod
+    def _pointer_fn_for(role: VertexBufferRole):
+        """Resolve the legacy pointer helper for *role* at call time.
+
+        Looked up from module globals so unit tests can patch
+        ``gl_*_pointer_from_spec`` on this module.
+        """
+        if role == VertexBufferRole.VBO:
+            return gl_vertex_pointer_from_spec
+        if role == VertexBufferRole.NBO:
+            return gl_normal_pointer_from_spec
+        if role == VertexBufferRole.CBO:
+            return gl_color_pointer_from_spec
+        return None
 
     def __del__(self):
         # Don't auto-delete OpenGL resources here unless you are certain the gl context is current.
@@ -248,10 +263,9 @@ class VertexBufferGroup(VertexBase):
         seen: set[GLClientState] = set()
         for attr in self.layout.attributes:
             role = attr.role
-            binding = self.LEGACY_ATTR_BINDINGS.get(role)
-            if binding is None or self.named_vbos.get(role) is None:
+            state = self.LEGACY_ATTR_BINDINGS.get(role)
+            if state is None or self.named_vbos.get(role) is None:
                 continue
-            state = binding[0]
             if state not in seen:
                 seen.add(state)
                 states.append(state)
@@ -291,11 +305,11 @@ class VertexBufferGroup(VertexBase):
 
                 gl_bind_buffer(GLBufferTarget.ARRAY, self._buffer_handle(vbo))
 
-                binding = self.LEGACY_ATTR_BINDINGS.get(role)
-                if not binding:
+                state = self.LEGACY_ATTR_BINDINGS.get(role)
+                fn = self._pointer_fn_for(role)
+                if state is None or fn is None:
                     continue
 
-                state, fn = binding
                 gl_enable_legacy_client_state(state)
                 fn(attr)
             self._bind_ebo()

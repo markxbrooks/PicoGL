@@ -73,10 +73,20 @@ class TestModernMesh(unittest.TestCase):
         gpu.draw(GL_TRIANGLES)
         mesh.draw.assert_called_once_with(mode=GL_TRIANGLES)
 
-    def test_vao_fallback_without_mesh_raises(self):
+    def test_vao_fallback_without_mesh_draws_indexed(self):
         vao = MagicMock()
         vao.mesh = None
         gpu = ModernMesh(vao=vao, index_count=6)
+        with patch(
+            "picogl.backend.geometry.modern_mesh.gl_draw_elements"
+        ) as draw_elements:
+            gpu.draw(GL_TRIANGLES)
+        draw_elements.assert_called_once()
+
+    def test_vao_fallback_without_mesh_or_count_raises(self):
+        vao = MagicMock()
+        vao.mesh = None
+        gpu = ModernMesh(vao=vao, index_count=0)
         with self.assertRaises(RuntimeError):
             gpu.draw(GL_TRIANGLES)
 
@@ -119,15 +129,17 @@ class TestGLGeometryDriver(unittest.TestCase):
         gpu_mesh.draw.assert_called_once_with(GL_TRIANGLES)
         gpu_mesh.unbind.assert_called_once()
 
-    def test_draw_mesh_uses_binding_shim(self):
+    def test_draw_gpu_mesh_is_canonical_path(self):
         binding = MagicMock()
         driver = GLGeometryDriver(binding=binding)
-        mesh = object()
+        gpu_mesh = MagicMock()
 
-        driver.draw_mesh(mesh, GL_TRIANGLES)
+        driver.draw_gpu_mesh(gpu_mesh, GL_TRIANGLES)
 
-        binding.bind_mesh.assert_called_once_with(mesh)
-        binding.draw.assert_called_once_with(mesh, GL_TRIANGLES)
+        binding.upload.assert_not_called()
+        gpu_mesh.bind.assert_called_once()
+        gpu_mesh.draw.assert_called_once_with(GL_TRIANGLES)
+        gpu_mesh.unbind.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ if sys.platform.startswith("linux"):
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
 from picogl.examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
 from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import RenderWindow
 
 BASE_DIR = Path(__file__).resolve().parent
 GLSL_DIR = Path(__file__).parent / "glsl" / "tu01"

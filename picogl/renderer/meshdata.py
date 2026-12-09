@@ -4,6 +4,7 @@ texture coordinates, colors, and indices. This class offers a set of utilities t
 handle OpenGL-related state objects and simplify rendering workflows.
 """
 
+import warnings
 from typing import Any, Optional, Union, Tuple
 
 import numpy as np
@@ -118,11 +119,18 @@ class MeshData:
         self._draw_info: MeshDrawInfo | None = None
 
         self.vertices = self._ensure_xyz(vertices)
-        n = self._xyz_row_count(self.vertices)
+        # Only pad attribute rows when vertices define a count; keep None when
+        # the mesh has no geometry yet.
+        n = None if self.vertices is None else self._xyz_row_count(self.vertices)
 
         self.normals = self._ensure_xyz(normals, n)
         self.colors = self._ensure_xyz(colors, n)
-        self.texcoords = texcoords
+        if texcoords is None:
+            self.texcoords = None
+        elif n is None:
+            self.texcoords = np.asarray(texcoords, dtype=np.float32).reshape(-1, 2)
+        else:
+            self.texcoords = self._as_uv_f32(texcoords, n)
         self.indices = indices
         self.item_keys = item_keys
         self.color_source_indices = color_source_indices
@@ -470,12 +478,20 @@ class MeshData:
     ) -> None:
         """Issue a modern ``glDraw*`` via the attached VAO and :meth:`draw_spec`.
 
+        Deprecated: prefer ``GPUMesh`` / ``ModernBinding.upload`` +
+        ``RenderPass`` or ``GLGeometryDriver.draw_gpu_mesh``.
+
         :param first_item: First logical item (atom, bond, …).
         :param item_count: Number of items; ``None`` draws the remainder.
         :param count: Override element/vertex count (HETATM temporary EBO).
         :param mode: Override :attr:`MeshDrawSpec.mode` (e.g. gizmo ``LINES``).
         :raises RuntimeError: When no VAO has been attached.
         """
+        warnings.warn(
+            "MeshData.draw is deprecated; upload to GPUMesh and draw that instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         vao = self.vao
         if vao is None:
             raise RuntimeError("MeshData is not associated with a VAO")
@@ -506,34 +522,32 @@ class MeshData:
         )
 
     def setup_atom_vao(self):
-        """Build a vertex array from atom mesh data (layout included)."""
-        from elmo.gl.backend.modern.entities.atoms.setup import (
-            setup_atom_vao as _setup_atom_vao,
+        """Removed: entity VAO setup belongs in the application (e.g. ElMo)."""
+        raise RuntimeError(
+            "MeshData.setup_atom_vao was removed from PicoGL; "
+            "call the application entity setup helpers instead."
         )
-
-        return _setup_atom_vao(self)
 
     def setup_ribbon_vao(self):
-        from elmo.gl.backend.modern.primitives.ribbon.setup import (
-            setup_ribbon_vao as _setup_ribbon_vao,
+        """Removed: entity VAO setup belongs in the application (e.g. ElMo)."""
+        raise RuntimeError(
+            "MeshData.setup_ribbon_vao was removed from PicoGL; "
+            "call the application entity setup helpers instead."
         )
-
-        return _setup_ribbon_vao(self)
 
     def setup_calpha_vao(self):
-        from elmo.gl.backend.modern.entities.calpha.setup_buffers import (
-            setup_calpha_vao as _setup_calpha_vao,
+        """Removed: entity VAO setup belongs in the application (e.g. ElMo)."""
+        raise RuntimeError(
+            "MeshData.setup_calpha_vao was removed from PicoGL; "
+            "call the application entity setup helpers instead."
         )
-
-        return _setup_calpha_vao(self)
 
     def setup_bond_vao(self):
-        """Build a vertex array from bond mesh data (layout included)."""
-        from elmo.gl.backend.modern.entities.bonds.setup import (
-            setup_vao as _setup_bond_vao,
+        """Removed: entity VAO setup belongs in the application (e.g. ElMo)."""
+        raise RuntimeError(
+            "MeshData.setup_bond_vao was removed from PicoGL; "
+            "call the application entity setup helpers instead."
         )
-
-        return _setup_bond_vao(self)
 
     def setup_vertex_attributes(self):
         """setup vertex attributes"""
@@ -750,6 +764,12 @@ class MeshData:
         self.unbind()
 
     def bind(self):
+        """Deprecated legacy client-state bind; use ``LegacyMesh`` instead."""
+        warnings.warn(
+            "MeshData.bind is deprecated; use LegacyBinding().upload(mesh) instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self.vertices is not None:
             gl_enable_legacy_client_state(GLClientState.VERTEX)
             gl_vertex_array_pointer(
@@ -858,6 +878,9 @@ class MeshData:
     ):
         """Draw with legacy client arrays (``gl*Pointer`` + ``glDrawElements``).
 
+        Deprecated: prefer ``LegacyBinding().upload(mesh)`` and draw the
+        resulting ``LegacyMesh``.
+
         :param color: Optional RGB override. If ``None`` and vertex colors exist,
             uses the colour array.
         :param line_width: Line width for wireframe mode.
@@ -865,6 +888,11 @@ class MeshData:
         :param fill: Whether to fill polygons or use wireframe.
         :param alpha: Transparency (0.0 opaque … 1.0 fully transparent).
         """
+        warnings.warn(
+            "MeshData.draw_legacy is deprecated; use LegacyMesh via LegacyBinding",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         # Safety checks to prevent segfaults
         if self.vertices is None:
             print("Warning: Cannot draw mesh - no vertex data (vertices)")
@@ -954,7 +982,7 @@ class MeshData:
             gl_disable_legacy_client_state(GLClientState.COLOR)
 
     def delete(self):
-        """Drop CPU references to mesh arrays (no gl objects on this type)."""
+        """Drop CPU references to mesh arrays (idempotent; no GL objects)."""
         # Use ``is not None`` — nbo/cbo/ebo are often numpy arrays; ``if arr:`` is ambiguous.
         if self.normals is not None:
             self.normals = None
@@ -966,6 +994,10 @@ class MeshData:
             self.vertices = None
         if self.texcoords is not None:
             self.texcoords = None
+
+    def close(self) -> None:
+        """Alias for :meth:`delete`."""
+        self.delete()
 
     @staticmethod
     def _xyz_row_count(arr: Optional[np.ndarray]) -> int:

@@ -10,7 +10,6 @@ GPU buffers and expanding indexed meshes into per-triangle vertex lists if neede
 from typing import TYPE_CHECKING, Any, Literal, Optional, Union
 
 import numpy as np
-from elmo.glsl.layouts import get_layout_for_shader_type
 from numpy import dtype, floating, generic, ndarray
 from numpy._typing import _64Bit
 from picogl.backend.gl.api.glcleanup import gl_release_vertex_array_object
@@ -20,7 +19,8 @@ from picogl.core.rgbcolor import RGBTuple
 from picogl.gpu.buffers.attributes import AttributeSpec
 from picogl.gpu.buffers.helper import as_vec3_array
 from picogl.gpu.buffers.mesh_owner import MeshDataOwner
-from picogl.gpu.buffers.vertex.vbo.vbo_class import MeshDataAttrs, VBOType
+from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
+from picogl.gpu.layouts import get_layout_for_shader_type
 from picogl.renderer.draw_spec import MeshDrawSpec, execute_draw_spec
 from picogl.shaders.type import ShaderType
 
@@ -225,7 +225,7 @@ class GLMesh(MeshDataOwner):
             faces=mesh.indices,
             colors=mesh.colors,
             normals=mesh.normals,
-            uvs=getattr(mesh, MeshDataAttrs.TEXCOORDS, None),
+            uvs=mesh.texcoords,
             shader_type=vertex_layout,
             registry_label=registry_label,
         )
@@ -324,11 +324,15 @@ class GLMesh(MeshDataOwner):
             self.vao.__exit__(None, None, None)
 
     def delete(self):
-        """Free GPU resources."""
+        """Free GPU resources (idempotent)."""
         if self.vao:
             gl_release_vertex_array_object(self.vao)
             self.vao = None
             self.index_count = 0
+
+    def close(self) -> None:
+        """Alias for :meth:`delete`."""
+        self.delete()
 
     def __enter__(self):
         self.bind()

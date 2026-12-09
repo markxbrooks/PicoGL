@@ -8,7 +8,7 @@ include = ["picogl*"]
 
 [project]
 name = "picogl"
-version = "0.2.0"
+dynamic = ["version"]
 description = "A Python OpenGL library aiming to be simple, fully abstracted, with a modern API."
 readme = "README.md"
 authors = [
@@ -22,7 +22,16 @@ dependencies = [
     "pyglm",
     "tqdm",
     "typing_extensions",
+    "decologr",
 ]
+
+[project.optional-dependencies]
+qt = ["PyQt6"]
+ui = ["picoui"]
+dev = ["pytest", "pytest-cov"]
+
+[tool.setuptools.dynamic]
+version = { attr = "picogl.project.__version__" }
 
 [project.urls]
 Homepage = "https://github.com/markxbrooks/picogl"

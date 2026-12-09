@@ -113,7 +113,7 @@ The ``RenderWindow`` class provides a unified render window supporting both text
 
 .. code-block:: python
 
-   from picogl.ui.backend.glut.window.object import RenderWindow
+   from picogl import RenderWindow
    from picogl.renderer import MeshData
    
    # Create render window
@@ -301,7 +301,7 @@ Creating Windows
 
 .. code-block:: python
 
-   from picogl.ui.backend.glut.window.object import RenderWindow
+   from picogl import RenderWindow
    from picogl.renderer import MeshData
    
    # Create renderer window
