@@ -20,6 +20,7 @@ ROOT_EXPORTS = (
     "RenderWindow",
     "RendererBase",
     "ShaderManager",
+    "ShaderProgram",
     "ShaderType",
     "Texture2D",
     "VertexArrayObject",
@@ -30,6 +31,7 @@ MODERN_EXPORTS = (
     "ModernBinding",
     "ModernMesh",
     "ShaderPipeline",
+    "ShaderProgram",
     "VertexArrayObject",
 )
 

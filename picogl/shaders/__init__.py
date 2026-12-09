@@ -6,6 +6,7 @@ from typing import Any
 
 __all__ = [
     "ShaderManager",
+    "ShaderProgram",
     "ShaderType",
 ]
 
@@ -19,4 +20,8 @@ def __getattr__(name: str) -> Any:
         from picogl.shaders.manager import ShaderManager
 
         return ShaderManager
+    if name == "ShaderProgram":
+        from picogl.backend.modern.core.shader.program import ShaderProgram
+
+        return ShaderProgram
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

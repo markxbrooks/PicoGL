@@ -336,7 +336,7 @@ class ShaderProgram:
         return self.uniform(name, value)
 
     def set_mvp(self, mvp_matrix: np.ndarray | glm.mat4) -> None:
-        """Set the ``mvp_matrix`` uniform on this program."""
+        """Upload MVP to ``mvp`` and/or ``mvp_matrix`` when present on this program."""
         from picogl.backend.modern.core.uniform.mvp import shader_uniform_set_mvp
 
         shader_uniform_set_mvp(shader_program=self.program, mvp_matrix=mvp_matrix)

@@ -2,35 +2,33 @@
 ShaderManager
 =============
 
+Canonical multi-program catalog keyed by :class:`~picogl.shaders.type.ShaderType`.
+
 Example Usage
 =============
-Illustrative only (needs an OpenGL context, loaded shader sources, ``my_mvp_matrix``,
-and ``set_common_uniforms`` in scope)::
+Illustrative only (needs an OpenGL context and a GLSL tree)::
 
-    shader_manager = ShaderManager()
+    from picogl import ShaderManager, ShaderType
 
-    for shader_type_value in ShaderType:
-        shader_manager.load_shader_source_string(shader_type_value)
+    manager = ShaderManager()
+    manager.initialize_shaders(shader_dir="path/to/glsl/src")
 
-    if shader_manager.use_shader_type(ShaderType.ATOMS):
-        shader_manager.current_shader_program = shader_manager.get(ShaderType.ATOMS)
-        set_common_uniforms(
-            shader_manager.current_shader_program,
-            mvp_matrix=my_mvp_matrix,
-            point_size=15.0,
-            highlight=True,
-            highlight_color=(1.0, 1.0, 0.0),
-        )
+    # Or load a subset:
+    manager.load(ShaderType.ATOMS)
+    manager.load(ShaderType.BONDS)
+
+    if manager.use(ShaderType.ATOMS):
+        manager.update_mvp_uniform(mvp_matrix)
+        manager.set_uniform_value("zoom_scale", 1.0)
 
 
-File naming convention:
-=======================
-Ensure GLSL files follow the naming pattern:
+File layout
+===========
+Under the shader root (or ``root/src/``)::
 
-atoms_vert.glsl
-atoms_frag.glsl
-bonds_vert.glsl
-bonds_frag.glsl
+    {shader_type}/vertex.glsl
+    {shader_type}/fragment.glsl
+    common/...   # optional ``#include`` fragments
 """
 
 import os
@@ -248,10 +246,9 @@ class ShaderManager:
         return None
 
     def update_mvp_uniform(self, mvp_matrix: np.ndarray | glm.mat4) -> None:
-        """
-        update_mvp_uniform
+        """Upload MVP to ``mvp`` and/or ``mvp_matrix`` on the current program.
 
-        :param mvp_matrix: np.ndarray | glm.mat4:
+        :param mvp_matrix: Model-view-projection matrix
         :return: None
         """
         if self.current_shader is None:
@@ -276,17 +273,8 @@ class ShaderManager:
         """
         if not self.current_shader:
             raise RuntimeError("No current shader")
-        self.current_shader.set_uniform_name_value(
-            uniform_name=uniform_name,
-            uniform_value=uniform_value,
-        )
-        # Guard before formatting: f-strings always evaluate, and NumPy
-        # ``__str__`` on large arrays dominates this hot path when silent.
-        """if not SILENT_SHADER:
-            log.message(
-                f"setting {self.current_shader.shader_name} uniform "
-                f"{uniform_name} to value {uniform_value}",
-            )"""
+        # Cached upload path shared with ShaderProgram.uniform / set_uniform.
+        self.current_shader.uniform(uniform_name, uniform_value)
 
     def use_default_shader(self, mvp_matrix: np.ndarray | glm.mat4 = None) -> None:
         """
@@ -471,7 +459,56 @@ class ShaderManager:
                 )
 
     def get(self, shader_type: ShaderType) -> Optional[ShaderProgram | ShaderProgram]:
+        """Return a previously loaded program for *shader_type*, or ``None``."""
         return self.shaders.get(shader_type)
+
+    def load(self, shader_type: ShaderType) -> Optional[ShaderProgram]:
+        """Load and compile a single *shader_type* without initializing the full catalog.
+
+        Unlike :meth:`initialize_shaders`, this does not iterate every
+        :class:`~picogl.shaders.type.ShaderType`. On failure the type is not
+        registered (no fallback), matching the former ``ShaderRegistry`` behaviour.
+
+        :param shader_type: Shader type to compile
+        :return: Compiled program, or ``None`` on failure
+        """
+        if not self.shader_directory:
+            self.shader_directory = str(PICOGL_SHADER_SRC_DIRECTORY)
+        if not gl_context_available():
+            log.warning(
+                f"Cannot compile shader {shader_type}: no current OpenGL context",
+                scope="load_shader",
+            )
+            return None
+        cached = self.shaders.get(shader_type)
+        if cached is not None and cached is not self.fallback_shader:
+            return cached
+        try:
+            vertex_src, fragment_src = load_fragment_and_vertex_for_shader_type(
+                shader_type.value, self.shader_directory
+            )
+            if not isinstance(vertex_src, str) or not isinstance(fragment_src, str):
+                raise TypeError(
+                    f"Expected GLSL source strings for {shader_type}, "
+                    f"got {type(vertex_src)} / {type(fragment_src)}"
+                )
+            program = compile_shaders(
+                vertex_src, fragment_src, shader_name=shader_type.value
+            )
+            if program:
+                self.shaders[shader_type] = program
+                self._initialized = True
+            return program
+        except Exception as ex:
+            log.error(
+                f"❌ Failed to load shader {shader_type}: {ex}",
+                scope="load_shader",
+            )
+            return None
+
+    def has(self, shader_type: ShaderType) -> bool:
+        """Return whether *shader_type* is registered."""
+        return shader_type in self.shaders
 
     def release_shaders(self):
         """

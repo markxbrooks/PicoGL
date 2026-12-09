@@ -28,15 +28,11 @@ from picogl.backend.gl.enums.point_size import (
 from picogl.backend.gl.state.scoped import gl_capability
 from picogl.backend.gl.state.shader import gl_shader_bound
 from picogl.backend.gl.task.gl_init import legacy_init_gl_list, paint_gl_list
-from picogl.backend.modern.core.shader.program import ShaderProgram
-from picogl import VertexArrayObject
+from picogl import MeshData, RenderWindow, ShaderManager, ShaderProgram, ShaderType, VertexArrayObject
 from picogl.globals import PICOGL_SHADER_SRC_DIRECTORY
 from picogl.gpu.buffers.attributes import AttributeSpec
-from picogl import MeshData, RenderWindow
 from picogl.examples.utils.pdb_loader import PDBLoader
 from picogl.renderer.draw_spec import MeshDrawInfo
-from picogl.shaders.registry import ShaderRegistry
-from picogl.shaders.type import ShaderType
 
 _EXAMPLES_DIR = Path(__file__).resolve().parent.parent
 _PICOGL_ROOT = _EXAMPLES_DIR.parents[1]
@@ -79,8 +75,8 @@ class MolecularViewer:
 
         self._load_structure()
 
-        self.shader_registry = ShaderRegistry(
-            shader_directory=_molecular_shader_directory()
+        self.shader_manager = ShaderManager(
+            shader_directory=str(_molecular_shader_directory())
         )
         self._shaders_loaded = False
 
@@ -114,9 +110,9 @@ class MolecularViewer:
 
     def _load_shaders(self) -> None:
         print("Loading molecular visualization shaders...")
-        print(f"Shader directory: {self.shader_registry.shader_directory}")
+        print(f"Shader directory: {self.shader_manager.shader_directory}")
         for shader_type in (ShaderType.ATOMS, ShaderType.BONDS):
-            program = self.shader_registry.load_and_add(shader_type)
+            program = self.shader_manager.load(shader_type)
             if program is not None:
                 print(f"Loaded shader: {shader_type}")
             else:
@@ -268,25 +264,24 @@ class MolecularRenderWindow(RenderWindow):
         tu01 = getattr(self.context, "shader", None)
         if tu01 is not None:
             return tu01, "tu01"
-        bonds = self.molecular_viewer.shader_registry.get(ShaderType.BONDS)
+        bonds = self.molecular_viewer.shader_manager.get(ShaderType.BONDS)
         if bonds is not None:
             return bonds, "elmo"
         return None, None
 
     def _bind_uniforms(self, shader, kind: str | None) -> None:
         mvp = self.context.mvp_matrix
+        # Dual-name MVP upload covers modern (mvp) and tutorial (mvp_matrix) GLSL.
+        shader.set_mvp(mvp)
         if kind == "elmo":
             model = self.context.model_matrix
             view = self.context.view
-            shader.uniform("mvp", mvp)
             shader.uniform("model", model)
             shader.uniform("modelView", view * model)
             shader.uniform("viewPos", self.context.eye_np)
             extent = max(self.molecular_viewer._extent, 1.0)
             zoom_scale = max(self.zoom_distance / (extent * 2.5), 0.25)
             shader.uniform("zoom_scale", float(zoom_scale))
-        else:
-            shader.uniform("mvp_matrix", mvp)
 
     def _render_atoms(self) -> None:
         """Draw atoms as smooth circular GL_POINTS."""

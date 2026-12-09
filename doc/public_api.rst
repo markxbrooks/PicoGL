@@ -17,6 +17,7 @@ Canonical root imports
        RendererBase,
        RenderWindow,
        ShaderManager,
+       ShaderProgram,
        ShaderType,
        Texture2D,
        VertexArrayObject,
@@ -29,7 +30,7 @@ Backend-specific imports
 
 .. code-block:: python
 
-   from picogl.modern import ShaderPipeline, ModernMesh, VertexArrayObject
+   from picogl.modern import ShaderPipeline, ShaderProgram, ModernMesh, VertexArrayObject
    from picogl.legacy import LegacyPipeline, LegacyMesh
 
 UI helpers are also available from ``picogl.ui``:
@@ -41,7 +42,7 @@ UI helpers are also available from ``picogl.ui``:
 Package re-exports
 ------------------
 
-* ``picogl.shaders`` — ``ShaderManager``, ``ShaderType``
+* ``picogl.shaders`` — ``ShaderManager``, ``ShaderProgram``, ``ShaderType``
 * ``picogl.texture`` — ``Texture2D``
 * ``picogl.gpu`` — ``GPUMesh``
 * ``picogl.renderer`` — ``MeshData``, ``GLMesh``, ``RendererBase``, and mesh builders

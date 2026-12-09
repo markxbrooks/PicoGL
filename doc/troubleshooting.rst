@@ -74,8 +74,7 @@ Shader Compilation Issues
 **``GLSL include "common/…" not found``**
    - Shared fragments live under the shader-tree root (for example
      ``glsl/src/common/``), not next to each ``atoms/`` / ``bonds/`` file
-   - Load shaders through :class:`~picogl.shaders.manager.ShaderManager` /
-     :class:`~picogl.shaders.registry.ShaderRegistry`, or call
+   - Load shaders through :class:`~picogl.shaders.manager.ShaderManager`, or call
      :func:`~picogl.shaders.includes.add_include_dir` with that root
    - See :doc:`shader_includes` for search order and examples
 

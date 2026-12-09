@@ -9,7 +9,6 @@ from typing import Callable
 from picogl.backend.gl.api import gl_bind_texture, gl_get_active_texture0
 from picogl.backend.gl.api.clear import gl_clear
 from picogl.backend.gl.api.enable import gl_enable_capability_list
-from picogl.backend.gl.api.shader import gl_get_uniform_location, gl_uniform_matrix_4fv
 from picogl.backend.gl.capability import GLPipelineCapability
 from picogl.backend.gl.enums import GLBitMask
 from picogl.backend.gl.enums.legacy.scale import gl_viewport
@@ -18,10 +17,8 @@ from picogl.backend.glm.glm import glm_identity_matrix
 from picogl.backend.glut import GLUTMouseButton, GLUTMouseState
 from picogl.backend.modern.core.setup.lighting import gl_initialize_background
 from picogl.backend.modern.core.shader.files import ShaderFiles
-from picogl.backend.modern.core.shader.program import ShaderProgram
-from picogl.boolean import GLBoolean
+from picogl import ShaderProgram
 from picogl.core.camera import CameraParameters, ProjectionConfig
-from picogl.core.uniform import gl_uniform1i
 from picogl.texture.gltexture import GLTexture
 from picogl.ui.backend.glut.mouse import RotationInteraction
 from picogl.ui.backend.glut.window.glut import GlutRendererWindow
@@ -31,7 +28,6 @@ from pyglm import glm
 
 from decologr import Decologr as log
 
-_MVP_UNIFORM = "mvp_matrix"
 _TEXTURE_UNIFORM = "texture0"
 
 
@@ -46,8 +42,6 @@ def rotate_model(rotation: RotationInteraction, model_matrix: glm.mat4) -> glm.m
 class TexturedRendererContext:
     """GPU state for a textured mesh draw."""
 
-    mvp_id: int | None = None
-    texture_id: int | None = None
     texture_buffer: int | None = None
     model: MeshProtocol | None = None
     projection_matrix: glm.mat4 | None = None
@@ -118,7 +112,8 @@ class TexturedMeshRenderer(GlutRendererWindow):
     def bind_active_texture0(self) -> None:
         gl_get_active_texture0()
         gl_bind_texture(self.context.texture_buffer, GLTexture.TEXTURE_2D)
-        gl_uniform1i(self.context.texture_id, 0)
+        if self.shader is not None:
+            self.shader.uniform(_TEXTURE_UNIFORM, 0)
 
     def initialize(self) -> None:
         if self.spec.require_texture and not self.spec.texture_path.is_file():
@@ -137,11 +132,6 @@ class TexturedMeshRenderer(GlutRendererWindow):
         )
         if not isinstance(self.shader.program, int):
             raise TypeError("shader.program must be a GL program id (int)")
-
-        self.context.mvp_id = gl_get_uniform_location(self.shader.program, _MVP_UNIFORM)
-        self.context.texture_id = gl_get_uniform_location(
-            self.shader.program, _TEXTURE_UNIFORM
-        )
 
         texture = TextureLoader(str(self.spec.texture_path))
         self.context.texture_buffer = texture.texture_gl_id
@@ -188,11 +178,6 @@ class TexturedMeshRenderer(GlutRendererWindow):
             return
 
         with gl_shader_bound(self.shader):
-            gl_uniform_matrix_4fv(
-                self.context.mvp_id,
-                1,
-                GLBoolean.FALSE,
-                glm.value_ptr(self.context.mvp_matrix),
-            )
+            self.shader.set_mvp(self.context.mvp_matrix)
             self.bind_active_texture0()
             self.context.model.draw()

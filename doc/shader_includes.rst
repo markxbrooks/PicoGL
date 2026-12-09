@@ -109,7 +109,7 @@ Loader integration
   likewise expands includes (using registered dirs after the file's own
   directory).
 
-ShaderManager / ShaderRegistry load paths go through these helpers, so
+ShaderManager load paths go through these helpers, so
 application shaders get includes automatically when loaded by type.
 
 Troubleshooting
@@ -119,8 +119,7 @@ Troubleshooting
 
 The includer's folder was searched, but the tree root was not. Prefer loading
 through :func:`~picogl.shaders.load.load_fragment_and_vertex_for_shader_type`
-(or :class:`~picogl.shaders.registry.ShaderRegistry` /
-:class:`~picogl.shaders.manager.ShaderManager`), or call
+(or :class:`~picogl.shaders.manager.ShaderManager`), or call
 :func:`~picogl.shaders.includes.add_include_dir` with the ``glsl/src`` root
 before compiling.
 

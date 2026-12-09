@@ -84,7 +84,7 @@ def test_include_dirs_are_registered_once(tmp_path: Path) -> None:
 
 
 def test_load_fragment_and_vertex_searches_shader_root(tmp_path: Path) -> None:
-    """ShaderRegistry-style loads find ``common/`` under the tree root."""
+    """ShaderManager-style loads find ``common/`` under the tree root."""
     from picogl.shaders.load import load_fragment_and_vertex_for_shader_type
 
     src = tmp_path / "src"

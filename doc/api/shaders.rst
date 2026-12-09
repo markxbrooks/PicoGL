@@ -1,7 +1,61 @@
 Shaders API
 ===========
 
-The shaders module provides OpenGL shader management functionality for PicoGL, including shader compilation, program creation, and uniform management.
+PicoGL has **one** program primitive and **two** app-facing patterns:
+
+* **Many programs by** :class:`~picogl.shaders.type.ShaderType` →
+  :class:`~picogl.shaders.manager.ShaderManager` (ElMo, molecular viewers)
+* **One program / mesh draw** → :class:`~picogl.backend.modern.core.shader.program.ShaderProgram`
+  (tutorials, ``RenderWindow``), optionally wrapped by
+  :class:`~picogl.backend.modern.core.pipeline.shader_pipeline.ShaderPipeline`
+
+Prefer public imports::
+
+   from picogl import ShaderManager, ShaderProgram, ShaderType
+   from picogl.modern import ShaderPipeline
+
+Which API should I use?
+-----------------------
+
+**Apps with a catalog of molecular / typed shaders** (atoms, bonds, ribbons, …):
+
+.. code-block:: python
+
+   from picogl import ShaderManager, ShaderType
+
+   manager = ShaderManager()
+   manager.initialize_shaders(shader_dir="path/to/glsl/src")
+   # Or a subset:
+   manager.load(ShaderType.ATOMS)
+   manager.load(ShaderType.BONDS)
+
+   if manager.use(ShaderType.ATOMS):
+       manager.update_mvp_uniform(mvp)  # uploads mvp and/or mvp_matrix
+       manager.set_uniform_value("zoom_scale", 1.0)
+
+**Single mesh / tutorial GLSL directory**:
+
+.. code-block:: python
+
+   from picogl import ShaderProgram
+   from picogl.modern import ShaderPipeline
+
+   shader = ShaderProgram(
+       shader_name="cube",
+       vertex_source_file="vertex.glsl",
+       fragment_source_file="fragment.glsl",
+       glsl_dir="examples/glsl/tu01",
+   )
+   with shader:
+       shader.set_mvp(mvp_matrix)
+       shader.uniform("color", [1.0, 0.0, 0.0])
+
+   # Optional Bindable wrapper for RenderPass / GLBackend:
+   pipeline = ShaderPipeline(shader)
+   pipeline.set_uniforms({"mvp_matrix": mvp_matrix})
+
+``ShaderRegistry`` is deprecated; it delegates to ``ShaderManager.load`` /
+``get``. Do not introduce new call sites.
 
 Core Classes
 ------------
@@ -14,25 +68,24 @@ ShaderProgram
    :undoc-members:
    :show-inheritance:
 
-The ``ShaderProgram`` class manages OpenGL shader programs, including vertex and fragment shaders.
+The ``ShaderProgram`` class compiles, binds, and uploads uniforms for a single
+GL program.
 
 **Example**:
 
 .. code-block:: python
 
-   from picogl.backend.modern.core.shader.program import ShaderProgram
+   from picogl import ShaderProgram
    
-   # Create shader program
    shader = ShaderProgram(
        vertex_source_file="vertex.glsl",
-       fragment_source_file="fragment.glsl"
+       fragment_source_file="fragment.glsl",
+       glsl_dir="glsl/",
    )
    
-   # Use shader
    with shader:
-       shader.uniform("mvp_matrix", mvp_matrix)
+       shader.set_mvp(mvp_matrix)
        shader.uniform("color", [1.0, 0.0, 0.0])
-       # Draw calls here
 
 ShaderManager
 ~~~~~~~~~~~~~
@@ -42,25 +95,34 @@ ShaderManager
    :undoc-members:
    :show-inheritance:
 
-The ``ShaderManager`` class provides centralized shader management for multiple shader programs.
+The ``ShaderManager`` class is the canonical multi-program catalog keyed by
+``ShaderType``. ElMo subclasses it as ``ElmoShaderManager`` for view/fog sync.
 
 **Example**:
 
 .. code-block:: python
 
-   from picogl.shaders.manager import ShaderManager
+   from picogl import ShaderManager, ShaderType
    
-   # Create shader manager
-   manager = ShaderManager(shader_directory="glsl/")
-   
-   # Load shaders
-   manager.load_shader(ShaderType.BASIC, 1)
-   manager.load_shader(ShaderType.TEXTURE, 2)
-   
-   # Use shader
-   shader = manager.get(ShaderType.BASIC)
-   with shader:
-       # Draw calls here
+   manager = ShaderManager(shader_directory="glsl/src")
+   manager.initialize_shaders()
+   # Selective load (no full catalog):
+   manager.load(ShaderType.ATOMS)
+
+   if manager.use(ShaderType.ATOMS):
+       manager.update_mvp_uniform(mvp_matrix)
+
+ShaderPipeline
+~~~~~~~~~~~~~~
+
+.. autoclass:: picogl.backend.modern.core.pipeline.shader_pipeline.ShaderPipeline
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+Thin :class:`~picogl.renderer.initializable.Bindable` around one
+``ShaderProgram`` for modern mesh / ``RenderPass`` draws. Not a second
+catalog — multi-type apps should use ``ShaderManager``.
 
 Shader Types
 ------------
@@ -73,25 +135,16 @@ ShaderType
    :undoc-members:
    :show-inheritance:
 
-The ``ShaderType`` enum defines the available shader types in PicoGL.
-
-**Available Types**:
-* ``BASIC``: Basic color shader
-* ``TEXTURE``: Texture mapping shader
-* ``LIGHTING``: Lighting and shading shader
-* ``NORMAL_MAPPING``: Normal mapping shader
-* ``TRANSPARENT``: Transparent rendering shader
-* ``TEXT``: Text rendering shader
+The ``ShaderType`` enum names GLSL subdirectories under the shader root
+(``{root}/{type}/vertex.glsl`` + ``fragment.glsl``).
 
 **Example**:
 
 .. code-block:: python
 
-   from picogl.shaders.type import ShaderType
+   from picogl import ShaderType
    
-   # Use shader type
-   shader_type = ShaderType.BASIC
-   shader = manager.get(shader_type)
+   shader = manager.get(ShaderType.ATOMS)
 
 Shader Compilation
 ------------------
@@ -170,38 +223,38 @@ Full behaviour, search order, and troubleshooting are documented in
 Uniform Management
 ------------------
 
-Preferred API: ``ShaderProgram``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Preferred API: ``ShaderProgram`` / ``ShaderManager``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Upload uniforms through :class:`~picogl.backend.modern.core.shader.program.ShaderProgram`
-(or :meth:`~picogl.backend.modern.core.pipeline.shader_pipeline.ShaderPipeline.set_uniforms`).
-The program must be bound first (``with shader:`` / ``shader.bind()``).
+Upload uniforms through :meth:`~picogl.backend.modern.core.shader.program.ShaderProgram.uniform`
+(or ``ShaderManager.set_uniform_value`` / ``update_mvp_uniform`` when using a
+catalog). The program must be bound first.
 
 .. code-block:: python
 
-   from picogl.backend.modern.core.shader.program import ShaderProgram
+   from picogl import ShaderProgram
    from picogl.shaders.uniform_names import LegacyShaderUniformName, ShaderUniformName
 
    with shader:
-       # By string name
        shader.uniform("color", [1.0, 0.0, 0.0])
        shader.set_uniform("time", 0.5)  # alias for uniform()
 
-       # Standard names (modern vs educational / legacy GLSL)
+       # Dual-name helper: uploads mvp and/or mvp_matrix when present
+       shader.set_mvp(mvp_matrix)
+
+       # Or set a specific standard name
        shader.uniform(ShaderUniformName.MVP, mvp)
        shader.uniform(LegacyShaderUniformName.MVP_MATRIX, mvp_matrix)
-
-       # Convenience for the common MVP uniform
-       shader.set_mvp(mvp_matrix)
 
 ``ShaderProgram.uniform`` skips redundant uploads when the value is unchanged,
 and no-ops if the location is ``-1`` (inactive / unused uniform).
 
-**Via** :class:`~picogl.backend.modern.core.pipeline.shader_pipeline.ShaderPipeline`:
+**Via** :class:`~picogl.backend.modern.core.pipeline.shader_pipeline.ShaderPipeline`
+(single-program modern mesh path):
 
 .. code-block:: python
 
-   from picogl.backend.modern.core.pipeline.shader_pipeline import ShaderPipeline
+   from picogl.modern import ShaderPipeline
 
    pipeline = ShaderPipeline(shader)
    pipeline.set_uniforms({
@@ -428,7 +481,7 @@ Creating Shader Programs
 
 .. code-block:: python
 
-   from picogl.backend.modern.core.shader.program import ShaderProgram
+   from picogl import ShaderProgram
    
    # Create shader from files
    shader = ShaderProgram(

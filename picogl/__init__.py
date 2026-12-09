@@ -27,6 +27,7 @@ __all__ = [
     "RenderWindow",
     "RendererBase",
     "ShaderManager",
+    "ShaderProgram",
     "ShaderType",
     "Texture2D",
     "VertexArrayObject",
@@ -45,6 +46,10 @@ _EXPORT_MAP = {
     "RenderWindow": ("picogl.ui.backend.glut.window.object", "RenderWindow"),
     "RendererBase": ("picogl.renderer.base", "RendererBase"),
     "ShaderManager": ("picogl.shaders.manager", "ShaderManager"),
+    "ShaderProgram": (
+        "picogl.backend.modern.core.shader.program",
+        "ShaderProgram",
+    ),
     "ShaderType": ("picogl.shaders.type", "ShaderType"),
     "Texture2D": ("picogl.texture.texture2d", "Texture2D"),
     "VertexArrayObject": (

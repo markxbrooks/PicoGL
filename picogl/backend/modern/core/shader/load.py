@@ -39,9 +39,10 @@ def load_shader(shader_type: ShaderType):
 
             shader = shader_manager.use(shader_type)
             if shader is not None:
-                shader.set_mvp(mvp_matrix)
+                # Same MVP path as ElMo bind_* helpers (mvp + mvp_matrix).
+                shader_manager.update_mvp_uniform(mvp_matrix)
                 if zoom_scale is not None:
-                    shader.set_uniform("zoom_scale", float(zoom_scale))
+                    shader_manager.set_uniform_value("zoom_scale", float(zoom_scale))
 
             return func(*args, **kwargs)
 
