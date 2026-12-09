@@ -33,7 +33,7 @@ from picogl.gpu.buffers.helper import as_vec3_array
 from picogl.gpu.buffers.mesh_owner import MeshDataOwner
 from picogl.gpu.buffers.vertex.aliases import VertexBufferRole
 from picogl.gpu.buffers.vertex.legacy import VertexBufferGroup
-from picogl.gpu.buffers.vertex.vbo.vbo_class import MeshDataAttrs, VBOType
+from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
 
 
 class LegacyGLMesh(MeshDataOwner):
@@ -103,7 +103,7 @@ class LegacyGLMesh(MeshDataOwner):
             faces=mesh.indices,
             colors=mesh.colors,
             normals=mesh.normals,
-            uvs=getattr(mesh, MeshDataAttrs.TEXCOORDS, None),
+            uvs=mesh.texcoords,
         )
         gl_mesh.mesh = mesh
         return gl_mesh

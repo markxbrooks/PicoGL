@@ -116,7 +116,7 @@ class TestObjectRenderer(unittest.TestCase):
         """Test ObjectRenderer initialization with texture."""
         mock_context = MagicMock()
         mock_texture_loader = MagicMock()
-        mock_texture_loader.texture_glid = 123
+        mock_texture_loader.texture_gl_id = 123
 
         with patch(
             "picogl.renderer.object.TextureLoader", return_value=mock_texture_loader
@@ -240,23 +240,19 @@ class TestObjectRenderer(unittest.TestCase):
         # Test VAO assignment
         self.assertEqual(mock_context.vaos["model"], mock_vao)
 
-        # Test VBO calls for texture mode
+        # Test VBO calls for texture mode (AttributeSpec, data)
         calls = mock_vao.add_vbo.call_args_list
         self.assertEqual(len(calls), 2)  # vertices + UVs
 
-        # Test vertex VBO (index 0, size 3)
-        vertex_call = next(call for call in calls if call[1].get("index") == 0)
-        self.assertEqual(vertex_call[1]["index"], 0)
-        self.assertEqual(vertex_call[1]["size"], 3)
-        np.testing.assert_array_equal(
-            vertex_call[1]["data"], self.test_mesh_data.vertices
-        )
+        vertex_spec, vertex_data = calls[0][0]
+        self.assertEqual(vertex_spec.index, 0)
+        self.assertEqual(vertex_spec.size, 3)
+        np.testing.assert_array_equal(vertex_data, self.test_mesh_data.vertices)
 
-        # Test UV VBO (index 1, size 2)
-        uv_call = next(call for call in calls if call[1].get("index") == 1)
-        self.assertEqual(uv_call[1]["index"], 1)
-        self.assertEqual(uv_call[1]["size"], 2)
-        np.testing.assert_array_equal(uv_call[1]["data"], self.test_mesh_data.texcoords)
+        uv_spec, uv_data = calls[1][0]
+        self.assertEqual(uv_spec.index, 1)
+        self.assertEqual(uv_spec.size, 2)
+        np.testing.assert_array_equal(uv_data, self.test_mesh_data.texcoords)
 
     def test_initialize_without_texture_with_colors_and_normals(self):
         """Test initialize method without texture, with colors and normals."""
@@ -277,28 +273,23 @@ class TestObjectRenderer(unittest.TestCase):
         # Test VAO assignment
         self.assertEqual(mock_context.vaos["model"], mock_vao)
 
-        # Test VBO calls for colour/normal mode
+        # Test VBO calls for colour/normal mode (AttributeSpec, data)
         calls = mock_vao.add_vbo.call_args_list
         self.assertEqual(len(calls), 3)  # vertices + colors + normals
 
-        # Test vertex VBO (index 0, size 3)
-        vertex_call = next(call for call in calls if call[1].get("index") == 0)
-        self.assertEqual(vertex_call[1]["index"], 0)
-        self.assertEqual(vertex_call[1]["size"], 3)
+        vertex_spec, _vertex_data = calls[0][0]
+        self.assertEqual(vertex_spec.index, 0)
+        self.assertEqual(vertex_spec.size, 3)
 
-        # Test colour VBO (index 1, size 3)
-        color_call = next(call for call in calls if call[1].get("index") == 1)
-        self.assertEqual(color_call[1]["index"], 1)
-        self.assertEqual(color_call[1]["size"], 3)
-        np.testing.assert_array_equal(color_call[1]["data"], self.test_mesh_data.colors)
+        color_spec, color_data = calls[1][0]
+        self.assertEqual(color_spec.index, 1)
+        self.assertEqual(color_spec.size, 3)
+        np.testing.assert_array_equal(color_data, self.test_mesh_data.colors)
 
-        # Test normal VBO (index 2, size 3)
-        normal_call = next(call for call in calls if call[1].get("index") == 2)
-        self.assertEqual(normal_call[1]["index"], 2)
-        self.assertEqual(normal_call[1]["size"], 3)
-        np.testing.assert_array_equal(
-            normal_call[1]["data"], self.test_mesh_data.normals
-        )
+        normal_spec, normal_data = calls[2][0]
+        self.assertEqual(normal_spec.index, 2)
+        self.assertEqual(normal_spec.size, 3)
+        np.testing.assert_array_equal(normal_data, self.test_mesh_data.normals)
 
     def test_initialize_without_texture_without_colors(self):
         """Test initialize method without texture and without colors."""
@@ -318,17 +309,13 @@ class TestObjectRenderer(unittest.TestCase):
 
             renderer.initialize()
 
-        # Test VBO calls - ObjectRenderer always adds colors and normals when not using texture
+        # from_raw pads colours; ObjectRenderer adds vertices + colors + normals
         calls = mock_vao.add_vbo.call_args_list
         self.assertEqual(len(calls), 3)  # vertices + colors + normals
 
-        # Test that colors VBO was added (ObjectRenderer behavior)
-        color_calls = [
-            call
-            for call in calls
-            if call[1].get("index") == 1 and call[1].get("size") == 3
-        ]
-        self.assertEqual(len(color_calls), 1)
+        color_spec, _color_data = calls[1][0]
+        self.assertEqual(color_spec.index, 1)
+        self.assertEqual(color_spec.size, 3)
 
     def test_initialize_with_existing_vaos(self):
         """Test initialize method with existing VAOs dictionary."""
@@ -501,7 +488,7 @@ class TestObjectRenderer(unittest.TestCase):
         """Test texture loading with valid path."""
         mock_context = MagicMock()
         mock_texture_loader = MagicMock()
-        mock_texture_loader.texture_glid = 456
+        mock_texture_loader.texture_gl_id = 456
 
         with patch(
             "picogl.renderer.object.TextureLoader", return_value=mock_texture_loader
@@ -584,9 +571,9 @@ class TestObjectRenderer(unittest.TestCase):
         self.assertEqual(len(calls), 3)  # vertices + colors + normals
 
         # Test vertex VBO
-        vertex_call = calls[0]
-        self.assertEqual(vertex_call[1]["index"], 0)
-        self.assertEqual(vertex_call[1]["size"], 3)
+        vertex_spec, _vertex_data = calls[0][0]
+        self.assertEqual(vertex_spec.index, 0)
+        self.assertEqual(vertex_spec.size, 3)
 
     def test_initialization_with_texture_but_no_uvs(self):
         """Test initialization with texture enabled but no UVs in mesh data."""

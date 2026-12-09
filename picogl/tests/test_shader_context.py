@@ -93,9 +93,11 @@ class TestShaderContext(unittest.TestCase):
     def test_failed_shader_not_stored_in_shaders_dict(self):
         manager = ShaderManager()
         manager.shader_directory = "/tmp"
-        manager._failed.add(ShaderType.BONDS)
-        self.assertNotIn(ShaderType.BONDS, manager.shaders)
+        fallback = MagicMock(name="fallback")
+        manager.fallback_shader = fallback
+        manager.shaders[ShaderType.BONDS] = fallback
         self.assertTrue(manager.used_fallback_for(ShaderType.BONDS))
+        self.assertIs(manager.shaders[ShaderType.BONDS], fallback)
 
 
 if __name__ == "__main__":

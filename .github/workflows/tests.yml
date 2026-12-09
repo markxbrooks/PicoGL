@@ -32,17 +32,4 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           PYTEST_ADDOPTS: "-q"
         run: |
-          python -m pytest \
-            picogl/tests/test_public_api.py \
-            picogl/tests/test_binding.py \
-            picogl/tests/test_geometry_binding.py \
-            picogl/tests/test_shader_pipeline.py \
-            picogl/tests/test_resource_lifecycle.py \
-            picogl/tests/test_headless_smoke.py \
-            picogl/tests/test_legacy_renderer.py \
-            picogl/tests/test_texture_renderer.py \
-            picogl/tests/test_vertex_array_object.py \
-            picogl/tests/test_backend_state.py \
-            picogl/tests/test_meshdata.py \
-            picogl/tests/test_glmesh.py \
-            picogl/tests/test_vertex_buffer_group.py
+          python -m pytest picogl/tests/

@@ -173,6 +173,22 @@ class ShaderManager:
         self.current_shader = None
         self.current_shader_program = None
 
+    def used_fallback_for(self, shader_type: ShaderType) -> bool:
+        """Return whether *shader_type* is currently the shared fallback program.
+
+        Failed loads still occupy ``shaders[shader_type]``; they point at
+        :attr:`fallback_shader` rather than being omitted from the map.
+
+        :param shader_type: Shader type to query
+        :return: ``True`` when that entry is the fallback program
+        """
+        shader = self.shaders.get(shader_type)
+        return (
+            shader is not None
+            and self.fallback_shader is not None
+            and shader is self.fallback_shader
+        )
+
     def get_shader_type(
         self, shader_type: ShaderType
     ) -> Optional[ShaderProgram | ShaderProgram]:
