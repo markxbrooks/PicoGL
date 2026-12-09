@@ -8,6 +8,7 @@ __all__ = [
     "ModernBinding",
     "ModernMesh",
     "ShaderPipeline",
+    "ShaderProgram",
     "VertexArrayObject",
 ]
 
@@ -25,6 +26,10 @@ def __getattr__(name: str) -> Any:
         from picogl.backend.modern.core.pipeline.shader_pipeline import ShaderPipeline
 
         return ShaderPipeline
+    if name == "ShaderProgram":
+        from picogl.backend.modern.core.shader.program import ShaderProgram
+
+        return ShaderProgram
     if name == "VertexArrayObject":
         from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
 
