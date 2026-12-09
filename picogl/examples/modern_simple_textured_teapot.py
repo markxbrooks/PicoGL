@@ -20,13 +20,13 @@ from picogl.ui.backend.glut.window.textured_mesh import (
 )
 
 # Same assets as CUBE_SPEC; used by examples/modern_texture_example.py (legacy TextureWindow demo).
-_TU02_TEXTURE = _EXAMPLES_DIR / "resources" / "tu02" / "uvtemplate.tga"
+_TU02_TEXTURE = _EXAMPLES_DIR / "resources" / "tu02" / "uvtemplate2.tga"
 _TU02_GLSL = _EXAMPLES_DIR / "glsl" / "tu02"
 TEAPOT_SPEC = TexturedRendererSpec(
     width=800,
     height=600,
     title="Simple Textured Newell Teapot",
-    zoom_distance=5.0,
+    zoom_distance=39.0,
     distance_threshold=2.0,
     texture_path=_TU02_TEXTURE,
     glsl_dir=_TU02_GLSL,
