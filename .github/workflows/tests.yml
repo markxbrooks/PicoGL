@@ -1,0 +1,48 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pip install PyOpenGL pyglm numpy tqdm typing_extensions decologr pytest
+
+      - name: Run unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTEST_ADDOPTS: "-q"
+        run: |
+          python -m pytest \
+            picogl/tests/test_public_api.py \
+            picogl/tests/test_binding.py \
+            picogl/tests/test_geometry_binding.py \
+            picogl/tests/test_shader_pipeline.py \
+            picogl/tests/test_resource_lifecycle.py \
+            picogl/tests/test_headless_smoke.py \
+            picogl/tests/test_legacy_renderer.py \
+            picogl/tests/test_texture_renderer.py \
+            picogl/tests/test_vertex_array_object.py \
+            picogl/tests/test_backend_state.py \
+            picogl/tests/test_meshdata.py \
+            picogl/tests/test_glmesh.py \
+            picogl/tests/test_vertex_buffer_group.py
