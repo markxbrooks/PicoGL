@@ -170,69 +170,105 @@ Full behaviour, search order, and troubleshooting are documented in
 Uniform Management
 ------------------
 
-ShaderUniform
-~~~~~~~~~~~~~
+Preferred API: ``ShaderProgram``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Upload uniforms through :class:`~picogl.backend.modern.core.shader.program.ShaderProgram`
+(or :meth:`~picogl.backend.modern.core.pipeline.shader_pipeline.ShaderPipeline.set_uniforms`).
+The program must be bound first (``with shader:`` / ``shader.bind()``).
+
+.. code-block:: python
+
+   from picogl.backend.modern.core.shader.program import ShaderProgram
+   from picogl.shaders.uniform_names import LegacyShaderUniformName, ShaderUniformName
+
+   with shader:
+       # By string name
+       shader.uniform("color", [1.0, 0.0, 0.0])
+       shader.set_uniform("time", 0.5)  # alias for uniform()
+
+       # Standard names (modern vs educational / legacy GLSL)
+       shader.uniform(ShaderUniformName.MVP, mvp)
+       shader.uniform(LegacyShaderUniformName.MVP_MATRIX, mvp_matrix)
+
+       # Convenience for the common MVP uniform
+       shader.set_mvp(mvp_matrix)
+
+``ShaderProgram.uniform`` skips redundant uploads when the value is unchanged,
+and no-ops if the location is ``-1`` (inactive / unused uniform).
+
+**Via** :class:`~picogl.backend.modern.core.pipeline.shader_pipeline.ShaderPipeline`:
+
+.. code-block:: python
+
+   from picogl.backend.modern.core.pipeline.shader_pipeline import ShaderPipeline
+
+   pipeline = ShaderPipeline(shader)
+   pipeline.set_uniforms({
+       "mvp_matrix": mvp_matrix,
+       "color": [1.0, 0.0, 0.0],
+   })
+
+Supported value shapes
+~~~~~~~~~~~~~~~~~~~~~~
+
+``ShaderProgram.uniform`` accepts scalars, sequences, and NumPy arrays.
+Typical cases:
+
+.. code-block:: python
+
+   with shader:
+       shader.uniform("mvp_matrix", mvp_matrix)       # (4, 4) matrix
+       shader.uniform("normal_matrix", normal_matrix) # (3, 3) matrix
+       shader.uniform("color", [1.0, 0.0, 0.0])       # vec3
+       shader.uniform("position", [0.0, 0.0, 0.0, 1.0])  # vec4
+       shader.uniform("time", 0.5)                    # float
+       shader.uniform("texture_sampler", 0)           # int
+       shader.uniform("use_texture", True)            # bool → int
+
+Standard uniform names
+~~~~~~~~~~~~~~~~~~~~~~
+
+.. autoclass:: picogl.shaders.uniform_names.ShaderUniformName
+   :members:
+   :undoc-members:
+
+.. autoclass:: picogl.shaders.uniform_names.LegacyShaderUniformName
+   :members:
+   :undoc-members:
+
+ShaderUniform (low-level record)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. autoclass:: picogl.shaders.shader_uniform.ShaderUniform
    :members:
    :undoc-members:
    :show-inheritance:
 
-The ``ShaderUniform`` class manages OpenGL shader uniforms.
-
-**Example**:
-
-.. code-block:: python
-
-   from picogl.shaders.shader_uniform import ShaderUniform
-   
-   # Create uniform
-   uniform = ShaderUniform(shader, "mvp_matrix")
-   
-   # Set uniform value
-   uniform.set(mvp_matrix)
-
-Uniform Types
-~~~~~~~~~~~~~
-
-PicoGL supports various uniform types:
-
-**Matrix Uniforms**:
+:class:`~picogl.shaders.shader_uniform.ShaderUniform` is a **dataclass** that
+holds a uniform's ``name``, GL ``location``, ``value``, and optional
+:class:`~picogl.shaders.shader_uniform.UniformKind`. It is not constructed from
+a shader object and has no ``set()`` method. Prefer
+:meth:`~picogl.backend.modern.core.shader.program.ShaderProgram.uniform` for
+normal uploads; use this type when you need an explicit record and
+:meth:`~picogl.shaders.shader_uniform.ShaderUniform.upload`.
 
 .. code-block:: python
 
-   # 4x4 matrix
-   shader.uniform("mvp_matrix", mvp_matrix)
-   
-   # 3x3 matrix
-   shader.uniform("normal_matrix", normal_matrix)
+   from picogl.shaders.shader_uniform import ShaderUniform, UniformKind
 
-**Vector Uniforms**:
+   loc = shader.get_uniform_location("mvp_matrix")
+   uniform = ShaderUniform(
+       name="mvp_matrix",
+       location=loc,
+       value=mvp_matrix,
+       uniform_type=UniformKind.MAT4,  # optional; inferred from value if omitted
+   )
+   uniform.upload()  # requires a bound program; no-op if location < 0
 
-.. code-block:: python
-
-   # 3D vector
-   shader.uniform("color", [1.0, 0.0, 0.0])
-   
-   # 4D vector
-   shader.uniform("position", [0.0, 0.0, 0.0, 1.0])
-
-**Scalar Uniforms**:
-
-.. code-block:: python
-
-   # Float
-   shader.uniform("time", 0.5)
-   
-   # Integer
-   shader.uniform("texture_sampler", 0)
-
-**Boolean Uniforms**:
-
-.. code-block:: python
-
-   # Boolean
-   shader.uniform("use_texture", True)
+.. autoclass:: picogl.shaders.shader_uniform.UniformKind
+   :members:
+   :undoc-members:
 
 Built-in Shaders
 ----------------
