@@ -363,8 +363,11 @@ Display Function
 
 .. code-block:: python
 
+   from picogl.backend.gl.api.clear import gl_clear
+   from picogl.backend.gl.enums import GLBitMask
+
    def display(self):
-       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+       gl_clear(GLBitMask.COLOR_BUFFER | GLBitMask.DEPTH_BUFFER)
        glLoadIdentity()
        
        # Set up camera
@@ -383,9 +386,12 @@ Display Function
 
 .. code-block:: python
 
+   from picogl.backend.gl.api.clear import gl_clear
+   from picogl.backend.gl.enums import GLBitMask
+
    def display(self):
        # Clear buffers
-       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+       gl_clear(GLBitMask.COLOR_BUFFER | GLBitMask.DEPTH_BUFFER)
        glLoadIdentity()
        
        # Set up camera
@@ -410,14 +416,17 @@ Resize Handling
 
 .. code-block:: python
 
+   from picogl.backend.gl.api.matrix import gl_matrix_mode
+   from picogl.backend.gl.enums.legacy import GLLegacyMatrixMode
+
    def resizeGL(self, width, height):
        self.width = width
        self.height = height
        glViewport(0, 0, width, height)
-       glMatrixMode(GL_PROJECTION)
+       gl_matrix_mode(GLLegacyMatrixMode.PROJECTION)
        glLoadIdentity()
        gluPerspective(45.0, float(width) / float(height), 0.1, 100.0)
-       glMatrixMode(GL_MODELVIEW)
+       gl_matrix_mode(GLLegacyMatrixMode.MODELVIEW)
 
 **Advanced Resize**:
 
@@ -665,19 +674,23 @@ Performance Considerations
 
 .. code-block:: python
 
+   from picogl.backend.glut.enums import GLUTDisplayMode
+   from picogl.backend.glut.init import glut_init_display_mode
+
    # Enable double buffering
-   glutInitDisplayMode(GLUT_RGBA | GLUT_DOUBLE | GLUT_DEPTH)
+   glut_init_display_mode(
+       GLUTDisplayMode.RGBA | GLUTDisplayMode.DOUBLE | GLUTDisplayMode.DEPTH
+   )
    
    # Swap buffers
    glutSwapBuffers()
 
 **VSync**:
 
-.. code-block:: python
-
-   # Enable VSync (if supported)
-   import OpenGL.GL as GL
-   GL.glEnable(GL.GL_VSYNC)
+VSync is controlled by the windowing backend (for example GLUT /
+``wglSwapInterval`` / ``glXSwapInterval``), not by enabling a PicoGL
+pipeline capability. Prefer the host toolkit's swap-interval API when
+available.
 
 Best Practices
 --------------

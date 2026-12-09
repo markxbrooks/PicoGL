@@ -109,6 +109,7 @@ The modern backend provides OpenGL 3.3+ functionality:
 .. code-block:: python
 
    from picogl import VertexArrayObject
+   from picogl.backend.gl.enums import GLDrawMode
    
    # Create VAO
    vao = VertexArrayObject()
@@ -118,7 +119,7 @@ The modern backend provides OpenGL 3.3+ functionality:
    
    # Draw
    with vao:
-       vao.draw(mode=GL_TRIANGLES, index_count=len(indices))
+       vao.draw(mode=GLDrawMode.TRIANGLES, index_count=len(indices))
 
 Legacy Backend
 ~~~~~~~~~~~~~~
@@ -141,7 +142,8 @@ The legacy backend provides OpenGL 1.x/2.x compatibility:
 
 .. code-block:: python
 
-   from picogl.buffers.vertex.legacy import VertexBufferGroup
+   from picogl.backend.gl.enums import GLDrawMode
+   from picogl.gpu.buffers.vertex.legacy import VertexBufferGroup
    
    # Create vertex buffer group
    vbg = VertexBufferGroup()
@@ -151,7 +153,7 @@ The legacy backend provides OpenGL 1.x/2.x compatibility:
    
    # Draw
    vbg.bind()
-   vbg.draw(mode=GL_TRIANGLES)
+   vbg.draw(mode=GLDrawMode.TRIANGLES)
    vbg.unbind()
 
 Backend Selection
@@ -678,11 +680,14 @@ Rendering Performance
 
 .. code-block:: python
 
+   from picogl.backend.gl.api.enable import gl_disable, gl_enable
+   from picogl.backend.gl.capability import GLPipelineCapability
+
    # Efficient rendering
    def render_scene(self):
        # Set up state once
-       glEnable(GL_DEPTH_TEST)
-       glEnable(GL_CULL_FACE)
+       gl_enable(GLPipelineCapability.DEPTH_TEST)
+       gl_enable(GLPipelineCapability.CULL_FACE)
        
        # Render all objects with same state
        for obj in self.objects:
@@ -690,8 +695,8 @@ Rendering Performance
                obj.render()
        
        # Clean up state
-       glDisable(GL_CULL_FACE)
-       glDisable(GL_DEPTH_TEST)
+       gl_disable(GLPipelineCapability.CULL_FACE)
+       gl_disable(GLPipelineCapability.DEPTH_TEST)
 
 Memory Management
 ~~~~~~~~~~~~~~~~~
@@ -736,15 +741,24 @@ OpenGL Debugging
 
 .. code-block:: python
 
+   from picogl.backend.gl.api.draw.elements import gl_draw_elements
+   from picogl.backend.gl.api.error import GL_NO_ERROR, gl_get_error
+   from picogl.backend.gl.enums import GLDrawMode, GLIndexType
+
    def check_gl_error():
-       error = glGetError()
+       error = gl_get_error()
        if error != GL_NO_ERROR:
            print(f"OpenGL error: {error}")
            return False
        return True
    
    # Use after OpenGL calls
-   glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_INT, None)
+   gl_draw_elements(
+       count,
+       dtype=GLIndexType.UNSIGNED_INT,
+       mode=GLDrawMode.TRIANGLES,
+       pointer=None,
+   )
    check_gl_error()
 
 **Debug Output**:

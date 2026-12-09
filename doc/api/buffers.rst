@@ -21,6 +21,7 @@ The ``VertexArrayObject`` class manages OpenGL Vertex Array Objects (VAOs) for m
 .. code-block:: python
 
    from picogl import VertexArrayObject
+   from picogl.backend.gl.enums import GLDrawMode
    
    # Create VAO
    vao = VertexArrayObject()
@@ -35,12 +36,12 @@ The ``VertexArrayObject`` class manages OpenGL Vertex Array Objects (VAOs) for m
    vao.add_ebo(data=indices)
    
    # Draw
-   vao.draw(mode=GL_TRIANGLES, index_count=len(indices))
+   vao.draw(mode=GLDrawMode.TRIANGLES, index_count=len(indices))
 
 VertexBufferGroup
 ~~~~~~~~~~~~~~~~~
 
-.. autoclass:: picogl.buffers.vertex.legacy.VertexBufferGroup
+.. autoclass:: picogl.gpu.buffers.vertex.legacy.VertexBufferGroup
    :members:
    :undoc-members:
    :show-inheritance:
@@ -51,7 +52,8 @@ The ``VertexBufferGroup`` class provides legacy OpenGL buffer management for sys
 
 .. code-block:: python
 
-   from picogl.buffers.vertex.legacy import VertexBufferGroup
+   from picogl.backend.gl.enums import GLDrawMode
+   from picogl.gpu.buffers.vertex.legacy import VertexBufferGroup
    
    # Create vertex buffer group
    vbg = VertexBufferGroup()
@@ -67,7 +69,7 @@ The ``VertexBufferGroup`` class provides legacy OpenGL buffer management for sys
    
    # Bind and draw
    vbg.bind()
-   vbg.draw(mode=GL_TRIANGLES)
+   vbg.draw(mode=GLDrawMode.TRIANGLES)
 
 Buffer Classes
 --------------
@@ -140,7 +142,7 @@ Base Classes
 VertexBase
 ~~~~~~~~~~
 
-.. autoclass:: picogl.buffers.base.VertexBase
+.. autoclass:: picogl.gpu.buffers.base.VertexBase
    :members:
    :undoc-members:
    :show-inheritance:
@@ -150,7 +152,7 @@ The ``VertexBase`` class provides the base functionality for all vertex buffer c
 VertexBuffer
 ~~~~~~~~~~~~
 
-.. autoclass:: picogl.buffers.vertex.modern.ModernVertexArrayGroup
+.. autoclass:: picogl.gpu.buffers.vertex.modern.ModernVertexArrayGroup
    :members:
    :undoc-members:
    :show-inheritance:
@@ -163,7 +165,7 @@ Data Structures
 LayoutDescriptor
 ~~~~~~~~~~~~~~~~
 
-.. autoclass:: picogl.buffers.factory.layout.LayoutDescriptor
+.. autoclass:: picogl.gpu.buffers.attributes.LayoutDescriptor
    :members:
    :undoc-members:
    :show-inheritance:
@@ -174,19 +176,21 @@ The ``LayoutDescriptor`` class describes the layout of vertex attributes in a bu
 
 .. code-block:: python
 
-   from picogl.buffers.factory.layout import create_layout
+   from picogl.backend.gl.enums import GLNumeric
+   from picogl.gpu.buffers.attributes import AttributeSpec
+   from picogl.gpu.buffers.factory import create_layout
    
    # Create layout descriptor
    layout = create_layout([
-       AttributeSpec(name="position", size=3, type=GL_FLOAT),
-       AttributeSpec(name="color", size=3, type=GL_FLOAT),
-       AttributeSpec(name="normal", size=3, type=GL_FLOAT)
+       AttributeSpec(name="position", index=0, size=3, dtype=GLNumeric.FLOAT),
+       AttributeSpec(name="color", index=1, size=3, dtype=GLNumeric.FLOAT),
+       AttributeSpec(name="normal", index=2, size=3, dtype=GLNumeric.FLOAT),
    ])
 
 AttributeSpec
 ~~~~~~~~~~~~~
 
-.. autoclass:: picogl.buffers.attributes.AttributeSpec
+.. autoclass:: picogl.gpu.buffers.attributes.AttributeSpec
    :members:
    :undoc-members:
    :show-inheritance:
@@ -197,16 +201,19 @@ The ``AttributeSpec`` class describes a single vertex attribute.
 
 .. code-block:: python
 
-   from picogl.buffers.attributes import AttributeSpec
+   from picogl.backend.gl.enums import GLNumeric
+   from picogl.boolean import GLBoolean
+   from picogl.gpu.buffers.attributes import AttributeSpec
    
    # Create attribute specification
    position_attr = AttributeSpec(
        name="position",
+       index=0,
        size=3,
-       type=GL_FLOAT,
-       normalized=False,
+       dtype=GLNumeric.FLOAT,
+       normalized=GLBoolean.FALSE,
        stride=0,
-       offset=0
+       offset=0,
    )
 
 Buffer Management
@@ -237,7 +244,7 @@ Creating Buffers
 
 .. code-block:: python
 
-   from picogl.buffers.vertex.legacy import VertexBufferGroup
+   from picogl.gpu.buffers.vertex.legacy import VertexBufferGroup
    
    # Create vertex buffer group
    vbg = VertexBufferGroup()
@@ -258,20 +265,24 @@ Binding Buffers
 
 .. code-block:: python
 
+   from picogl.backend.gl.enums import GLDrawMode
+
    # Bind VAO (automatically binds all VBOs)
    with vao:
        # Draw calls here
-       vao.draw(mode=GL_TRIANGLES, index_count=len(indices))
+       vao.draw(mode=GLDrawMode.TRIANGLES, index_count=len(indices))
 
 **Legacy OpenGL**:
 
 .. code-block:: python
 
+   from picogl.backend.gl.enums import GLDrawMode
+
    # Bind vertex buffer group
    vbg.bind()
    
    # Draw calls here
-   vbg.draw(mode=GL_TRIANGLES)
+   vbg.draw(mode=GLDrawMode.TRIANGLES)
    
    # Unbind
    vbg.unbind()
@@ -381,17 +392,21 @@ Drawing
 
 .. code-block:: python
 
+   from picogl.backend.gl.enums import GLDrawMode
+
    # Draw with VAO
    with vao:
-       vao.draw(mode=GL_TRIANGLES, index_count=len(indices))
+       vao.draw(mode=GLDrawMode.TRIANGLES, index_count=len(indices))
 
 **Legacy OpenGL**:
 
 .. code-block:: python
 
+   from picogl.backend.gl.enums import GLDrawMode
+
    # Draw with vertex buffer group
    vbg.bind()
-   vbg.draw(mode=GL_TRIANGLES)
+   vbg.draw(mode=GLDrawMode.TRIANGLES)
    vbg.unbind()
 
 Cleanup

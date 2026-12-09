@@ -258,20 +258,23 @@ Frame Rate Issues
 
 .. code-block:: python
 
+   from picogl.backend.gl.api.enable import gl_disable, gl_enable
+   from picogl.backend.gl.capability import GLPipelineCapability
+
    # Inefficient rendering
    def render():
-       glEnable(GL_DEPTH_TEST)
+       gl_enable(GLPipelineCapability.DEPTH_TEST)
        draw_object1()
-       glDisable(GL_DEPTH_TEST)
-       glEnable(GL_DEPTH_TEST)
+       gl_disable(GLPipelineCapability.DEPTH_TEST)
+       gl_enable(GLPipelineCapability.DEPTH_TEST)
        draw_object2()
    
    # Efficient rendering
    def render():
-       glEnable(GL_DEPTH_TEST)
+       gl_enable(GLPipelineCapability.DEPTH_TEST)
        draw_object1()
        draw_object2()
-       glDisable(GL_DEPTH_TEST)
+       gl_disable(GLPipelineCapability.DEPTH_TEST)
 
 Debugging Techniques
 --------------------
@@ -283,15 +286,24 @@ Enable Debug Output
 
 .. code-block:: python
 
+   from picogl.backend.gl.api.draw.elements import gl_draw_elements
+   from picogl.backend.gl.api.error import GL_NO_ERROR, gl_get_error
+   from picogl.backend.gl.enums import GLDrawMode, GLIndexType
+
    def check_gl_error():
-       error = glGetError()
+       error = gl_get_error()
        if error != GL_NO_ERROR:
            print(f"OpenGL error: {error}")
            return False
        return True
    
    # Use after OpenGL calls
-   glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_INT, None)
+   gl_draw_elements(
+       count,
+       dtype=GLIndexType.UNSIGNED_INT,
+       mode=GLDrawMode.TRIANGLES,
+       pointer=None,
+   )
    check_gl_error()
 
 **Debug Information**:
