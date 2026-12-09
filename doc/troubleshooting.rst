@@ -71,6 +71,14 @@ Shader Compilation Issues
    - Verify uniform types
    - Check shader program binding
 
+**``GLSL include "common/…" not found``**
+   - Shared fragments live under the shader-tree root (for example
+     ``glsl/src/common/``), not next to each ``atoms/`` / ``bonds/`` file
+   - Load shaders through :class:`~picogl.shaders.manager.ShaderManager` /
+     :class:`~picogl.shaders.registry.ShaderRegistry`, or call
+     :func:`~picogl.shaders.includes.add_include_dir` with that root
+   - See :doc:`shader_includes` for search order and examples
+
 **"Texture loading failed" error**
    - Check texture file format
    - Verify texture file path

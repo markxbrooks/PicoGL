@@ -151,6 +151,22 @@ Loads vertex and fragment shader source code from files.
    # Compile shaders
    shader = compile_shaders(vertex_src, fragment_src, "basic")
 
+GLSL includes
+~~~~~~~~~~~~~
+
+Every PicoGL shader reader expands ``#include "…"`` / ``#include <…>`` lines
+before compilation. Shared helpers typically live under a ``common/`` folder
+at the shader-tree root::
+
+   #include "common/depth_cue.glsl"
+
+:func:`~picogl.shaders.load.load_fragment_and_vertex_for_shader_type` searches
+that root automatically. Applications can also register extra roots with
+:func:`~picogl.shaders.includes.add_include_dir`.
+
+Full behaviour, search order, and troubleshooting are documented in
+:doc:`../shader_includes`.
+
 Uniform Management
 ------------------
 

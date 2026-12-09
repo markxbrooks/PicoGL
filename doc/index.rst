@@ -82,6 +82,7 @@ Contents
    geometry_lifecycle
    ownership
    render_state
+   shader_includes
    opengl_vs_picogl
    examples
    legacy_examples

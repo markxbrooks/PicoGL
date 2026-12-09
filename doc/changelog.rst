@@ -15,6 +15,8 @@ Version 0.3.0
 **Added**
 * Structured ``RenderPass`` geometry path (``pipeline`` + ``gpu_mesh`` + ``mode``)
 * Ownership, geometry lifecycle, render-state, and OpenGL comparison docs
+* GLSL ``#include`` preprocessing (:mod:`picogl.shaders.includes`); typed
+  loaders search the shader-tree root so ``common/…`` fragments resolve
 * ``picogl.errors`` exception types
 * ``close()`` aliases on GPU resources
 * Pytest CI workflow

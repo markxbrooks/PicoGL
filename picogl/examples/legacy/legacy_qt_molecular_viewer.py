@@ -59,7 +59,7 @@ from PySide6.QtWidgets import (
 if str(PICOGL_EXAMPLES_DIR) not in sys.path:
     sys.path.insert(0, PICOGL_EXAMPLES_DIR)
 
-from utils.pdb_loader import PDBLoader  # noqa: E402
+from picogl.examples.utils.pdb_loader import PDBLoader  # noqa: E402
 
 CHAIN_COLORS = {
     "A": RGBColor.GREEN,
