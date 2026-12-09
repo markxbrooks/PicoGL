@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from unittest.mock import patch
 
 import pytest
 
 from picogl.backend.gl.api import dpr as dpr_module
 from picogl.backend.gl.enums.frame import GLFrameBufferObjectType
-from picoui.dimensions import Dimensions
 
 
-def _size(width: int, height: int) -> Dimensions:
-    return Dimensions(width=width, height=height)
+@dataclass(frozen=True)
+class _Size:
+    """Minimal stand-in for :class:`~picoui.dimensions.Dimensions`."""
+
+    width: float
+    height: float
+
+
+def _size(width: int, height: int) -> _Size:
+    return _Size(width=width, height=height)
 
 
 @patch.object(dpr_module, "framebuffer_attachment_size", return_value=(800, 600))

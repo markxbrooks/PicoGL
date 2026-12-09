@@ -7,6 +7,9 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+
+pytest.importorskip("molib")
+
 from molib.gl.mesh.atom.point import AtomPointsMesh
 from molib.gl.mesh.atom.point_geometry import AtomPointGeometry
 from molib.gl.mesh.atom.sphere import AtomSpheresMesh

@@ -19,6 +19,7 @@ requires-python = ">=3.8"
 dependencies = [
     "PyOpenGL",
     "numpy",
+    "Pillow",
     "pyglm",
     "tqdm",
     "typing_extensions",
@@ -29,6 +30,7 @@ dependencies = [
 qt = ["PyQt6"]
 ui = ["picoui"]
 dev = ["pytest", "pytest-cov"]
+molecular = ["molib"]
 
 [tool.setuptools.dynamic]
 version = { attr = "picogl.project.__version__" }
