@@ -30,10 +30,13 @@ from utils.molecular_glut_window import MolecularRenderWindow, MolecularViewer
 
 
 def main() -> None:
-    pdb_path = str(_EXAMPLES_DIR / "data" / "2VUG.pdb")
+    pdb_path = _EXAMPLES_DIR / "data" / "2VUG.pdb"
+
+    if not pdb_path:
+        raise FileNotFoundError(f"{pdb_path} not found")
 
     try:
-        viewer = MolecularViewer(pdb_path)
+        viewer = MolecularViewer(str(pdb_path))
         viewer.export_molviewspec("output.molviewspec")
 
         render_window = MolecularRenderWindow(
