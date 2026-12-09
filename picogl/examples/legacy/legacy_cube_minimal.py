@@ -45,12 +45,6 @@ from picogl.backend.legacy.core.renderer import LegacyRenderer
 from picogl.core.rgbcolor import RGBColor
 from picogl.polygon.mode import gl_polygon_mode_context
 
-# Check for display before initializing GLUT
-if os.environ.get("DISPLAY") is None and os.name != "nt":
-    print("❌ No display available. This requires a graphical environment.")
-    print("   Try running on a system with X11, Wayland, or macOS display.")
-    sys.exit(1)
-
 
 class MinimalCubeRenderer(LegacyRenderer):
     """Minimal cube renderer using immediate-mode OpenGL."""
@@ -161,6 +155,13 @@ def main() -> None:
     """Main function."""
     print("🧪 Minimal Legacy PicoGL Cube")
     print("=" * 40)
+
+    # Guard here (not at import time) so unit tests can import MinimalCubeRenderer
+    # on headless CI runners without DISPLAY.
+    if os.environ.get("DISPLAY") is None and os.name != "nt":
+        print("❌ No display available. This requires a graphical environment.")
+        print("   Try running on a system with X11, Wayland, or macOS display.")
+        raise SystemExit(1)
 
     try:
         renderer = MinimalCubeRenderer(
