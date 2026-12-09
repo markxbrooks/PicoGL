@@ -18,7 +18,7 @@
 Version **0.3.0** (`picogl.project.__version__`).
 
 <p align="center">
-  <img src="resources/textured_teapot.PNG" alt="Newell teapot" width="320"/>
+  <img src="resources/textured_teapot.png" alt="Newell teapot" width="320"/>
 </p>
 
 ## Features
