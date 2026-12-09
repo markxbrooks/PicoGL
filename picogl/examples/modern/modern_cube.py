@@ -1,16 +1,13 @@
-"""Minimal PicoGL Cube. Compare to modern_colored_cube.py"""
-import os
+"""Minimal PicoGL cube. Prefer :mod:`picogl.examples.modern_colored_cube`."""
 
-import sys
+from __future__ import annotations
+
 from pathlib import Path
-# freeglut creates GLX contexts; under Wayland PyOpenGL may pick EGL first.
-# Must be set before any OpenGL / picogl import.
-if sys.platform.startswith("linux"):
-    os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
+
+import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
+from picogl import MeshData, RenderWindow
 from picogl.examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
 from picogl.globals import PICOGL_EXAMPLES_DIR
-from picogl.renderer import MeshData
-from picogl import RenderWindow
 
 BASE_DIR = Path(__file__).resolve().parent
 GLSL_DIR = PICOGL_EXAMPLES_DIR / "glsl" / "tu01"

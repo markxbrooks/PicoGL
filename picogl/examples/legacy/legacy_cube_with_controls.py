@@ -10,7 +10,7 @@ from picogl.backend.modern.core.setup.lighting import gl_initialize_background
 from picogl.core.rgbcolor import RGBAColor
 from picogl.core.setup.view import gl_setup_view
 from picogl.core.vec3 import Vec3
-from picogl.renderer import MeshData
+from picogl import MeshData
 from picogl.renderer.legacy_glmesh import LegacyGLMesh
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtOpenGLWidgets import QOpenGLWidget

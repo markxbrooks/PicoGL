@@ -10,7 +10,6 @@ The renderer uses LegacyGLMesh which bypasses modern VAO/VBO requirements
 and uses legacy client states and immediate mode rendering.
 """
 
-import os
 import sys
 
 import numpy as np
@@ -55,30 +54,11 @@ from picogl.core.setup.view import gl_setup_view
 from picogl.core.vec3 import Vec3
 from picogl.core.view.transform import GLViewTransform
 from picogl.ui.backend.glut.mouse import RotationInteraction
-
-# Check for display before importing OpenGL
-if os.environ.get("DISPLAY") is None and os.name != "nt":
-    print("❌ No display available. This requires a graphical environment.")
-    print("   Try running on a system with X11, Wayland, or macOS display.")
-    sys.exit(1)
-
-try:
-    from OpenGL.GL import *
-    from OpenGL.GLU import *
-    from OpenGL.GLUT import *
-except ImportError as e:
-    print(f"❌ Failed to import OpenGL modules: {e}")
-    print("   Install with: pip install PyOpenGL PyOpenGL_accelerate")
-    sys.exit(1)
-
-try:
-    from picogl.renderer import MeshData
-    from picogl.renderer.legacy_glmesh import LegacyGLMesh
-except ImportError as e:
-    print(f"❌ Failed to import PicoGL modules: {e}")
-    print("   Install with: pip install picogl")
-    print("   Or use legacy_cube_minimal.py instead")
-    sys.exit(1)
+from OpenGL.GL import *  # noqa: F401,F403
+from OpenGL.GLU import *  # noqa: F401,F403
+from OpenGL.GLUT import *  # noqa: F401,F403
+from picogl import MeshData
+from picogl.renderer.legacy_glmesh import LegacyGLMesh
 
 
 class GlutRenderer:

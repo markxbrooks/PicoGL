@@ -1,29 +1,21 @@
-"""Minimal PicoGL Teapot."""
+"""Minimal PicoGL teapot (OBJ load → MeshData → RenderWindow)."""
 
-import os
-import sys
+from __future__ import annotations
+
 from pathlib import Path
 
-# freeglut creates GLX contexts; under Wayland PyOpenGL may pick EGL first.
-# Must be set before any OpenGL / picogl import.
-if sys.platform.startswith("linux"):
-    os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
-
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
-from picogl.renderer import MeshData
-from picogl import RenderWindow
+from picogl import MeshData, RenderWindow
 from picogl.utils.loader.object import ObjectLoader
 
 BASE_DIR = Path(__file__).resolve().parent
-GLSL_DIR = Path(__file__).parent / "glsl" / "teapot"
+GLSL_DIR = BASE_DIR / "glsl" / "teapot"
 
 
 def main() -> None:
-    """Set up the teapot object and show it."""
-    object_file_name = "data/teapot.obj"
-    obj_loader = ObjectLoader(object_file_name)
-    teapot_object_data = obj_loader.to_array_style()
-    teapot_mesh_data = MeshData.from_object_data(teapot_object_data)
+    """Load the Newell teapot and open a GLUT window."""
+    obj_loader = ObjectLoader(str(BASE_DIR / "data" / "teapot.obj"))
+    teapot_mesh_data = MeshData.from_object_data(obj_loader.to_array_style())
     render_window = RenderWindow(
         width=800,
         height=600,
@@ -37,5 +29,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    """Run the main function."""
     main()

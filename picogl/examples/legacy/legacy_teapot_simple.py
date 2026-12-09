@@ -51,13 +51,9 @@ class SimpleTeapotRenderer(GlutRenderer):
 def main():
     """Main function."""
     try:
-        # Check if we're in a headless environment
-        import os
+        from picogl.examples.utils.runtime import require_display
 
-        if os.environ.get("DISPLAY") is None and os.name != "nt":
-            print("❌ No display available. This requires a graphical environment.")
-            print("   Try running on a system with X11, Wayland, or macOS display.")
-            return
+        require_display()
 
         renderer = SimpleTeapotRenderer(
             width=800,

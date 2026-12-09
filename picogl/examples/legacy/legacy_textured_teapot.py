@@ -39,7 +39,7 @@ from picogl.backend.glu.lookat import glu_look_at
 from picogl.backend.modern.core.setup.lighting import gl_initialize_background
 from picogl.core.rgbcolor import RGBAColor
 from picogl.globals import PICOGL_EXAMPLES_DIR
-from picogl.renderer import MeshData
+from picogl import MeshData
 from picogl.renderer.legacy_glmesh import LegacyGLMesh
 from picogl.texture.gltexture import GLTexture
 from picogl.ui.backend.qt.legacy.renderer import LegacyQtObjectRenderer

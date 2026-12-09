@@ -25,42 +25,30 @@ Usage:
 import sys
 
 from picogl.examples.legacy.legacy_qt_cube_simple import SimpleQtCubeWidget
-from PySide6.QtWidgets import QApplication
-
-# OpenGL imports
-try:
-    from OpenGL.GL import *
-    from OpenGL.GLU import *
-except ImportError as e:
-    print("❌ Error: PyOpenGL not available")
-    print("Please install PyOpenGL: pip install PyOpenGL PyOpenGL_accelerate")
-    sys.exit(1)
 
 
-def main():
-    """Main function to run the Qt cube renderer"""
-    print("🚀 Starting PicoGL Qt Cube Renderer...")
+def main() -> int:
+    """Run the Qt cube renderer."""
+    print("Starting PicoGL Qt Cube Renderer...")
 
-    # Check for Qt availability
     try:
-        app = QApplication(sys.argv)
-    except ImportError as e:
-        print("❌ Error: PySide6 not available")
-        print("Please install PySide6: pip install PySide6")
+        from PySide6.QtWidgets import QApplication
+    except ImportError:
+        print("Error: PySide6 not available")
+        print("Install with: pip install PySide6")
         return 1
 
-    # Create and show window
+    app = QApplication(sys.argv)
     window = SimpleQtCubeWidget()
     window.show()
 
-    print("✅ Qt Cube Renderer started successfully!")
+    print("Qt Cube Renderer started successfully!")
     print("   - Window: 800x600")
     print("   - Rendering: Legacy OpenGL")
     print("   - Controls: Mouse drag, wheel, keyboard")
 
-    # Run the application
     return app.exec()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

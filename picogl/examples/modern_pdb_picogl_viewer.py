@@ -17,21 +17,17 @@ from pathlib import Path
 
 from numpy import ndarray
 
-# freeglut creates GLX contexts; under Wayland PyOpenGL may pick EGL first.
-# Must be set before any OpenGL / picogl import.
-if sys.platform.startswith("linux"):
-    os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
-
-
 import numpy as np
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
+from OpenGL.GL import *  # noqa: F401,F403
+from picogl import MeshData, RenderWindow, VertexArrayObject
 from picogl.backend.draw import gl_draw_arrays
 from picogl.backend.gl.api.enable import gl_enable, gl_enable_capability_list
 from picogl.backend.gl.api.hint import gl_hint
 from picogl.backend.gl.api.line import gl_line_width
 from picogl.backend.gl.api.point import gl_point_size
 from picogl.backend.gl.capability import GLPipelineCapability
-from picogl.backend.gl.enums import GLDrawMode
+from picogl.backend.gl.enums import GLDrawMode, GLNumeric
 from picogl.backend.gl.enums.point_size import (
     GLLegacyPointCapability,
     GLPointCapability,
@@ -40,24 +36,7 @@ from picogl.backend.gl.task.gl_init import paint_gl_list
 from picogl.backend.modern.core.setup.lighting import gl_initialize_background
 from picogl.core.rgbcolor import RGBAColor
 from picogl.examples.utils.pdb_loader import PDBLoader
-
-# Add the current directory to the path to find pdb_loader.py
-sys.path.insert(0, os.path.dirname(__file__))
-
-try:
-    # from pdb_loader import PDBLoader
-    pass
-except ImportError as e:
-    print(f"Error importing PDB loader: {e}")
-    print("Make sure pdb_loader.py is in the examples directory")
-    sys.exit(1)
-
-from OpenGL.GL import *
-from picogl.backend.gl.enums import GLNumeric
-from picogl import VertexArrayObject
 from picogl.gpu.buffers.attributes import AttributeSpec
-from picogl.renderer import MeshData
-from picogl import RenderWindow
 
 
 def create_vao(mesh: MeshData) -> VertexArrayObject:

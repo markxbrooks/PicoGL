@@ -1,36 +1,33 @@
-"""Minimal PicoGL Cube. Compare to modern_colored_cube.py"""
+"""Colored cube via :class:`~picogl.RenderWindow` (same idea as modern_colored_cube)."""
 
-import os
-import sys
+from __future__ import annotations
+
 from pathlib import Path
 
-# freeglut creates GLX contexts; under Wayland PyOpenGL may pick EGL first.
-# Must be set before any OpenGL / picogl import.
-if sys.platform.startswith("linux"):
-    os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
-
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
+from picogl import MeshData, RenderWindow
 from picogl.examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
-from picogl.renderer import MeshData
-from picogl import RenderWindow
 
-BASE_DIR = Path(__file__).resolve().parent
-GLSL_DIR = Path(__file__).parent / "glsl" / "tu01"
+_EXAMPLES_DIR = Path(__file__).resolve().parent
+_GLSL_DIR = _EXAMPLES_DIR / "glsl" / "tu01"
 
 
 def main() -> None:
-    """Set up the colored object dat and show it"""
-    data = MeshData.from_raw(vertices=g_vertex_buffer_data, colors=g_color_buffer_data)
-    render_window = RenderWindow(
+    """Build a colored cube and open a GLUT window."""
+    data = MeshData.from_raw(
+        vertices=g_vertex_buffer_data,
+        colors=g_color_buffer_data,
+    )
+    win = RenderWindow(
         width=800,
         height=600,
-        title="Cube window",
+        title="Colored Cube",
         data=data,
-        glsl_dir=GLSL_DIR,
-        base_dir=BASE_DIR,
+        glsl_dir=_GLSL_DIR,
+        base_dir=_EXAMPLES_DIR,
     )
-    render_window.initialize()
-    render_window.run()
+    win.initialize()
+    win.run()
 
 
 if __name__ == "__main__":

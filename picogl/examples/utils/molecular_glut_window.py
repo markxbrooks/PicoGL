@@ -32,12 +32,11 @@ from picogl.backend.modern.core.shader.program import ShaderProgram
 from picogl import VertexArrayObject
 from picogl.globals import PICOGL_SHADER_SRC_DIRECTORY
 from picogl.gpu.buffers.attributes import AttributeSpec
-from picogl.renderer import MeshData
+from picogl import MeshData, RenderWindow
+from picogl.examples.utils.pdb_loader import PDBLoader
 from picogl.renderer.draw_spec import MeshDrawInfo
 from picogl.shaders.registry import ShaderRegistry
 from picogl.shaders.type import ShaderType
-from picogl import RenderWindow
-from utils.pdb_loader import PDBLoader
 
 _EXAMPLES_DIR = Path(__file__).resolve().parent.parent
 _PICOGL_ROOT = _EXAMPLES_DIR.parents[1]

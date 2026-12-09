@@ -43,6 +43,7 @@ from picogl.backend.glut import glut_post_redisplay
 from picogl.backend.glut.cube_data import CUBE_COLORS, CUBE_VERTICES
 from picogl.backend.legacy.core.renderer import LegacyRenderer
 from picogl.core.rgbcolor import RGBColor
+from picogl.examples.utils.runtime import require_display
 from picogl.polygon.mode import gl_polygon_mode_context
 
 
@@ -156,12 +157,7 @@ def main() -> None:
     print("🧪 Minimal Legacy PicoGL Cube")
     print("=" * 40)
 
-    # Guard here (not at import time) so unit tests can import MinimalCubeRenderer
-    # on headless CI runners without DISPLAY.
-    if os.environ.get("DISPLAY") is None and os.name != "nt":
-        print("❌ No display available. This requires a graphical environment.")
-        print("   Try running on a system with X11, Wayland, or macOS display.")
-        raise SystemExit(1)
+    require_display()
 
     try:
         renderer = MinimalCubeRenderer(

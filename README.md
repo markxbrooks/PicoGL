@@ -181,12 +181,14 @@ gpu.close()
 
 ## More examples
 
-| Example | Path |
-|---------|------|
-| Colored cube | `picogl/examples/modern_colored_cube.py` |
-| Textured cube | `picogl/examples/modern_texture_without_normal.py` |
-| Teapot | `picogl/examples/modern_teapot.py` |
-| PDB / molecular | `picogl/examples/modern_pdb_picogl_viewer.py` |
+See [`picogl/examples/README.md`](picogl/examples/README.md) for conventions and the full map.
+
+| Example | Module |
+|---------|--------|
+| Colored cube | `python -m picogl.examples.modern_colored_cube` |
+| Textured cube | `python -m picogl.examples.modern_texture_without_normal` |
+| Teapot | `python -m picogl.examples.modern_teapot` |
+| PDB / molecular | `python -m picogl.examples.modern_pdb_picogl_viewer` |
 
 <p align="center">
   <img src="texture.PNG" alt="Textured cube" width="240"/>
