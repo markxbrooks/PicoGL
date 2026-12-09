@@ -116,6 +116,29 @@ def test_shader_manager_set_uniform_value_requires_current() -> None:
         manager.set_uniform_value("color", [1.0, 0.0, 0.0])
 
 
+def test_adapter_hooks_on_bind_and_catalog_reset() -> None:
+    calls: list[str] = []
+
+    class _Adapter:
+        def on_catalog_reset(self, manager):
+            calls.append("reset")
+
+        def on_program_bound(self, manager, program, *, previous_program_id):
+            calls.append(f"bound:{previous_program_id}:{program.program}")
+
+        def on_shader_replaced(self, manager, shader_type, old_program_id):
+            calls.append(f"replaced:{old_program_id}")
+
+    manager = ShaderManager(adapter=_Adapter())
+    program = MagicMock()
+    program.program = 3
+    program.bind = MagicMock()
+    manager.bind(program)
+    assert calls == ["bound:None:3"]
+    manager.release_shaders()
+    assert "reset" in calls
+
+
 def test_deprecated_shader_registry_delegates_to_manager(tmp_path) -> None:
     from picogl.shaders.registry import ShaderRegistry
 

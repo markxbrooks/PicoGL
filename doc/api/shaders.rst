@@ -96,7 +96,13 @@ ShaderManager
    :show-inheritance:
 
 The ``ShaderManager`` class is the canonical multi-program catalog keyed by
-``ShaderType``. ElMo subclasses it as ``ElmoShaderManager`` for view/fog sync.
+``ShaderType``. Applications with domain uniforms attach a
+:class:`~picogl.shaders.adapter.ShaderLifecycleAdapter` (for example ElMo's
+``ElmoShaderAdapter`` for fog / clipping / headlight sync)—do not fold app
+state into PicoGL.
+
+.. autoclass:: picogl.shaders.adapter.ShaderLifecycleAdapter
+   :members:
 
 **Example**:
 
@@ -104,7 +110,7 @@ The ``ShaderManager`` class is the canonical multi-program catalog keyed by
 
    from picogl import ShaderManager, ShaderType
    
-   manager = ShaderManager(shader_directory="glsl/src")
+   manager = ShaderManager(shader_directory="glsl/src", adapter=my_adapter)
    manager.initialize_shaders()
    # Selective load (no full catalog):
    manager.load(ShaderType.ATOMS)
