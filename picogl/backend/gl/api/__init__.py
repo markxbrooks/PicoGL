@@ -41,6 +41,7 @@ from picogl.backend.gl.api.vertex.attrib_array.bound import (
     gl_bound_vertex_attrib_arrays,
 )
 from picogl.backend.gl.api.vertex.attrib_pointer import gl_vertex_attrib_pointer
+from picogl.backend.gl.api.vertex.disable_array import gl_disable_vertex_array
 from picogl.backend.gl.api.vertex.enable_array import gl_enable_vertex_array
 from picogl.backend.gl.api.vertex.generate_array import gl_generate_vertex_array
 from picogl.backend.gl.api.vertex.normal_3f import gl_normal_3f
@@ -67,6 +68,7 @@ __all__ = [
     "gl_buffer_data",
     "gl_disable_legacy_client_state",
     "gl_enable_legacy_client_state",
+    "gl_disable_vertex_array",
     "gl_enable_vertex_array",
     "gl_draw_arrays",
     "gl_draw_arrays_spec",

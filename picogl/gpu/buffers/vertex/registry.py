@@ -8,14 +8,34 @@ attributes.
 """
 
 import os
+import sys
 import time
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
-from PySide6 import QtGui
-
 from decologr import Decologr as log
+
+
+def _current_qt_context_id() -> Optional[int]:
+    """Return the id of the current Qt GL context, or ``None``.
+
+    PicoGL core must stay Qt-free at module load time, so that GLUT-only
+    applications never pull in Qt and shiboken. Qt is therefore consulted only
+    when the host application has already loaded it.
+
+    :return: ``id()`` of the current ``QOpenGLContext``, or ``None`` when Qt is
+        not in use or no context is current.
+    """
+    qtgui = sys.modules.get("PySide6.QtGui")
+
+    if qtgui is None:
+        return None
+
+    try:
+        return id(qtgui.QOpenGLContext.currentContext())
+    except AttributeError:
+        return None
 
 
 class GLObjectAttrs:
@@ -51,9 +71,7 @@ def debug_vao(vao):
     log.parameter(GLObjectAttrs.handle, info.handle)
     log.parameter(GLObjectAttrs.label, info.label)
     log.parameter(GLObjectAttrs.created_context, info.context_id)
-    log.parameter(
-        GLObjectAttrs.current_context, id(QtGui.QOpenGLContext.currentContext())
-    )
+    log.parameter(GLObjectAttrs.current_context, _current_qt_context_id())
 
 
 def dump_gl_registry(verbose: Optional[bool] = None) -> None:

@@ -1,0 +1,19 @@
+# Development install for PicoGL.
+#
+#     pip install -r requirements-dev.txt
+#
+# Declared runtime dependencies (pyproject.toml is the source of truth):
+-e .
+
+# Optional Qt backend and the test runner:
+PySide6
+pytest
+
+# Unpublished dependency, installed from source.
+#
+# picogl imports molib in 98 modules, chiefly
+# molib.pdb.coordinate.coordinate.Coordinate3D. The required project is
+# markxbrooks/MoLib, which cannot be declared in pyproject.toml because the
+# name "molib" on PyPI belongs to an unrelated package. It therefore has to be
+# installed explicitly, from source.
+molib @ git+https://github.com/markxbrooks/MoLib.git

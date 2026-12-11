@@ -14,7 +14,7 @@ Set up model_matrix view projection (MVP) matrix for 3D rendering.
 """
 
 import numpy as np
-from elmo.gl.shader import LegacyShaderUniformName
+from picogl.shaders.uniform_names import LegacyShaderUniformName
 from picogl.backend.gl.api.shader import gl_get_uniform_location, gl_uniform_matrix_4fv
 from picogl.backend.legacy.core.camera.look_at import look_at
 from picogl.backend.legacy.core.camera.perspective import perspective

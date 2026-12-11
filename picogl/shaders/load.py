@@ -42,13 +42,34 @@ def load_shader_source_string(
         )
 
 
-DEFAULT_VERTEX_SHADER_SRC = load_shader_source_string(
-    os.path.join(PICOGL_SHADER_SRC_DIRECTORY, "default_vertex.glsl")
-)
-DEFAULT_FRAGMENT_SHADER_SRC = load_shader_source_string(
-    os.path.join(PICOGL_SHADER_SRC_DIRECTORY, "default_fragment.glsl")
-    # resource_path(os.path.join(SHADER_SRC_DIRECTORY, "default_fragment.glsl"))
-)
+#: Module attributes resolved lazily by :func:`__getattr__`, so that importing
+#: this module never performs file I/O. Reading the default shaders eagerly at
+#: import time made ``import picogl.shaders.load`` raise ``RuntimeError`` on any
+#: installation where the GLSL assets were absent.
+_LAZY_SHADER_SOURCES = {
+    "DEFAULT_VERTEX_SHADER_SRC": "default_vertex.glsl",
+    "DEFAULT_FRAGMENT_SHADER_SRC": "default_fragment.glsl",
+}
+
+
+def __getattr__(name: str) -> str:
+    """Load a default shader source on first attribute access.
+
+    :param name: Module attribute name, e.g. ``DEFAULT_VERTEX_SHADER_SRC``.
+    :return: The shader source text.
+    :raises AttributeError: If *name* is not a known module attribute.
+    :raises RuntimeError: If the shader file is missing or unreadable.
+    """
+    try:
+        file_name = _LAZY_SHADER_SOURCES[name]
+    except KeyError:
+        raise AttributeError(
+            f"module {__name__!r} has no attribute {name!r}"
+        ) from None
+
+    return load_shader_source_string(
+        os.path.join(PICOGL_SHADER_SRC_DIRECTORY, file_name)
+    )
 
 
 class ShaderSourceType:

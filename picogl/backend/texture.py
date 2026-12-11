@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from elmo.globals import RESOURCE_DIR
+from picogl.globals import PICOGL_RESOURCE_DIR
 from picogl.backend.gl.api import gl_bind_texture
 from picogl.backend.gl.driver.capability import GLCapabilityDriver
 from picogl.texture.gltexture import GLTexture
@@ -53,9 +53,19 @@ def bind_texture(tex: Texture2D | None):
             driver.unbind()
 
 
-def get_texture_path(texture_name: str) -> Path:
-    """Return absolute path to a texture."""
-    return RESOURCE_DIR / texture_name
+def get_texture_path(texture_name: str, resource_dir: Path | None = None) -> Path:
+    """Return the absolute path to a texture.
+
+    :param texture_name: File name of the texture, relative to *resource_dir*.
+    :param resource_dir: Directory to resolve *texture_name* against. Defaults
+        to :data:`~picogl.globals.PICOGL_RESOURCE_DIR`; applications with their
+        own asset tree pass their own directory.
+    :return: Absolute path to the texture file, which need not exist.
+    """
+    if resource_dir is None:
+        resource_dir = PICOGL_RESOURCE_DIR
+
+    return Path(resource_dir) / texture_name
 
 
 def create_checkerboard(texture_data: np.ndarray[Any, Any], texture_size: int):
@@ -80,13 +90,22 @@ def create_checkerboard_array(texture_size: int) -> np.ndarray:
 class TextureManager:
     """TextureManager"""
 
-    def __init__(self, backend):
+    def __init__(self, backend, resource_dir: Path | None = None):
+        """Create a texture manager.
+
+        :param backend: GL backend used to create and delete textures.
+        :param resource_dir: Directory textures are resolved against. Defaults
+            to :data:`~picogl.globals.PICOGL_RESOURCE_DIR`.
+        """
         self.backend = backend
+        self.resource_dir = (
+            PICOGL_RESOURCE_DIR if resource_dir is None else Path(resource_dir)
+        )
         self._textures: dict[str, int] = {}
         self._timestamps: dict[str, float] = {}
 
     def get(self, name: str) -> int:
-        path = get_texture_path(name)
+        path = get_texture_path(name, self.resource_dir)
 
         if not path.exists():
             return self._get_fallback(name)

@@ -10,7 +10,7 @@ GPU buffers and expanding indexed meshes into per-triangle vertex lists if neede
 from typing import TYPE_CHECKING, Any, Literal, Optional, Union
 
 import numpy as np
-from elmo.glsl.layouts import get_layout_for_shader_type
+from picogl.gpu.buffers.layouts import get_layout_for_shader_type
 from numpy import dtype, floating, generic, ndarray
 from numpy._typing import _64Bit
 from picogl.backend.gl.api.glcleanup import gl_release_vertex_array_object

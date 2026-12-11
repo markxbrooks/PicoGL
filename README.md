@@ -13,7 +13,8 @@ Whether you’re building interactive visualizations, scientific simulations, or
 
 ## ✨ Features
 
-- **Modern OpenGL API** — Focus on shader-based rendering without legacy cruft.
+- **Two rendering backends** — a modern shader-based path and a legacy
+  fixed-function path. See [Which backend?](#-which-backend) below.
 - **Simple, Pythonic interface** — Write less boilerplate, get more done.
 - **Full low-level access** — No “black box” abstractions; raw OpenGL calls available anytime.
 - **Resource management** — Automatic cleanup of buffers, shaders, and textures.
@@ -21,18 +22,52 @@ Whether you’re building interactive visualizations, scientific simulations, or
 
 ---
 
+## 🧭 Which backend?
+
+PicoGL ships two rendering paths. They are both supported, but they are not
+interchangeable, and new code should pick one deliberately.
+
+| | **Modern** (`picogl.backend.modern`) | **Legacy** (`picogl.backend.legacy`, `picogl.backend.gl.legacy`) |
+|---|---|---|
+| Style | Shaders, VAOs, VBOs (OpenGL 3.3 core) | Fixed-function, Vertex Buffer Groups |
+| Use it for | New code on Linux and Windows | macOS, where core-profile shaders are deprecated |
+| Needs GLSL | Yes | No |
+| Start here | `picogl/examples/modern_cube.py` | `picogl/examples/legacy/legacy_qt_cube.py` |
+
+Windowing is separate from the backend: `picogl.ui.backend.glut` needs no Qt,
+while `picogl.ui.backend.qt` requires the optional `qt` extra. Core PicoGL
+modules never import PySide6 at module load, so the GLUT path stays Qt-free.
+
+---
+
 ## 🚀 Installation
+
+PicoGL requires **Python 3.10 or newer** (it uses `@dataclass(slots=True)`).
 
 ```bash
     git clone https://github.com/markxbrooks/PicoGL.git
     cd PicoGL
-    pip install .
+    pip install -r requirements-dev.txt
 ```
-or for an editable version:
+
+That installs PicoGL in editable mode together with the optional Qt backend,
+the test runner, and `molib`.
+
+> **`molib` must be installed from source.** PicoGL imports `molib` in 98
+> modules, mainly `molib.pdb.coordinate.coordinate.Coordinate3D`. The required
+> project is [markxbrooks/MoLib](https://github.com/markxbrooks/MoLib), which
+> is not on PyPI — and the name `molib` on PyPI belongs to an unrelated
+> package, so it cannot be listed in `pyproject.toml`. `pip install picogl`
+> alone therefore leaves those modules unimportable.
+
+For a plain install of the declared dependencies only:
 
 ```bash
-    pip install -e .
+    pip install -e .            # core
+    pip install -e ".[qt]"      # with the Qt/PySide6 backend
+    pip install -e ".[test]"    # with pytest
 ```
+
 PyPi version coming soon!
 
 ## 🖥️ No Shaders, No Problem!!
@@ -72,8 +107,13 @@ Access PicoGL documentation in the format that works best for you:
 Explore the full API reference, guides, and examples online:
 https://markxbrooks.github.io/PicoGL/
 ### 📃 PDF Documentation:
-Download a convenient PDF version for offline reading or printing:
-⬇ https://github.com/markxbrooks/PicoGL/blob/main/doc/_build/latex/picogl.pdf
+Build a PDF locally from the documentation sources (no PDF is committed to the
+repository):
+
+```bash
+    pip install -e ".[docs]"
+    cd doc && sphinx-build -b latex . _build/latex && make -C _build/latex
+```
 ### 📃 Local Documentation:
 The Docs directory within this repository contains the source files and additional reference materials for offline access or custom builds.
 Whether you prefer browsing online, reading offline, or exploring the raw documentation files, PicoGL’s documentation provides comprehensive guidance for using the library effectively.
@@ -92,7 +132,7 @@ Found in the Examples directory, with mouse control
 
 from pathlib import Path
 from typing import NoReturn
-from examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
+from picogl.examples.data.cube_data import g_color_buffer_data, g_vertex_buffer_data
 from picogl.renderer import MeshData
 from picogl.ui.backend.glut.window.object import RenderWindow
 
@@ -181,7 +221,7 @@ Demonstrating texture - compare to tu02_texture_without_normal.py
 from pathlib import Path
 from typing import NoReturn
 
-from examples import g_vertex_buffer_data, g_uv_buffer_data
+from picogl.examples import g_vertex_buffer_data, g_uv_buffer_data
 from picogl.renderer import MeshData
 from picogl.ui.backend.glut.window.texture import TextureWindow
 
@@ -341,6 +381,56 @@ def _create_mesh_data(self):
         )
         self.bonds_mesh.upload()
 ```
+
+## 🧩 Standalone, and ElMo
+
+PicoGL is a standalone library: every module imports with ElMo absent, and
+`tools/import_smoke.py` enforces that in CI.
+
+It did not used to be. PicoGL and ElMo imported each other, so
+`from picogl.renderer import MeshData` failed without ElMo installed. The
+generic OpenGL code that caused it now lives here:
+
+| Was | Now |
+|---|---|
+| `elmo.glsl.layouts` | `picogl.gpu.buffers.layouts` |
+| `elmo.gl.layout` | `picogl.gpu.buffers.layout_builders` |
+| `elmo.gl.shader` | `picogl.shaders.uniform_names` |
+
+The old ElMo modules remain as re-export shims, so ElMo code keeps working
+unchanged; new code should use the PicoGL paths.
+
+One inversion remains and is deliberate: `MeshData.setup_atom_vao`,
+`setup_bond_vao`, `setup_calpha_vao` and `setup_ribbon_vao` are
+molecular-domain helpers that delegate into ElMo. Their imports are deferred,
+so PicoGL still imports standalone — only calling them without ElMo fails.
+
+---
+
+## 🧪 Tests
+
+`picogl/tests` is the authoritative suite, and is what `pytest` collects
+(`testpaths` in `pyproject.toml`):
+
+```bash
+    pip install -r requirements-dev.txt
+    pytest
+```
+
+Files named `test_*.py` under `picogl/examples` are **runnable demos, not
+tests** — they open windows and need a display. They are deliberately excluded
+from collection; run them directly instead.
+
+CI runs two jobs (`.github/workflows/ci.yml`):
+
+- **packaging** — builds a wheel, installs it into a clean environment and
+  imports every library module (`tools/import_smoke.py`). This is the gate that
+  catches undeclared dependencies and unshipped shader assets.
+- **tests** — runs the suite. Currently non-blocking: it carries pre-existing
+  failures, mostly `mock.patch` targets still pointing at names that earlier
+  refactors moved.
+
+---
 
 # 🔔 What this is not!
 After writing the code and naming it PicoGL, we realize there is a Javascript Library called PicoGL.js

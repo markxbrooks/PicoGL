@@ -16,7 +16,7 @@ from picogl.backend.gl.api import (
     gl_draw_elements,
     gl_get_integerv,
 )
-from picogl.backend.gl.api.enable_vertex_array import gl_enable_vertex_array
+from picogl.backend.gl.api.vertex.enable_array import gl_enable_vertex_array
 from picogl.backend.gl.api.polygon_mode import gl_polygon_mode
 from picogl.backend.gl.api.vertex.attrib_pointer import gl_vertex_attrib_pointer
 from picogl.backend.gl.capability import GLMaterialFace
@@ -25,10 +25,9 @@ from picogl.backend.gl.state.fill import GLFillMode
 from picogl.backend.modern.core.shader.program import ShaderProgram
 from picogl.boolean import GLBoolean
 from picogl.renderer import RendererBase
-from picogl.renderer.initializable import Initializable
 
 
-class UvRenderer(Initializable, RendererBase):
+class UvRenderer(RendererBase):
     """
     2D UV Renderer that draws a mesh using UV coordinates and indices.
     Follows the RendererBase interface.

@@ -16,7 +16,10 @@ Functions:
 from typing import Union
 
 import numpy as np
-from elmo.gl.shader import LegacyShaderUniformName, ShaderUniformName
+from picogl.shaders.uniform_names import (
+    LegacyShaderUniformName,
+    ShaderUniformName,
+)
 from picogl.backend.gl.api.shader import gl_uniform_matrix_4fv
 from picogl.backend.modern.core.shader.program import ShaderProgram
 from picogl.backend.modern.core.uniform.location import gl_get_uniform_location

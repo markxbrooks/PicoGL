@@ -505,8 +505,27 @@ class MeshData:
             colors=self.colors,
         )
 
+    # ------------------------------------------------------------------
+    # Remaining ElMo coupling.
+    #
+    # The four ``setup_*_vao`` methods below are molecular-domain helpers on a
+    # generic mesh class: they delegate back into ElMo, which inverts the
+    # dependency. The imports are deliberately deferred, so picogl still
+    # imports and runs standalone -- only calling one of these methods without
+    # ElMo installed will fail.
+    #
+    # They cannot simply be deleted: ElMo calls MeshData.setup_atom_vao() in
+    # elmo/gl/backend/modern/entities/highlighted_atom/draw.py. Moving them out
+    # is an ElMo-side API change and is tracked separately.
+    # ------------------------------------------------------------------
+
     def setup_atom_vao(self):
-        """Build a vertex array from atom mesh data (layout included)."""
+        """Build a vertex array from atom mesh data (layout included).
+
+        .. note::
+           Requires ElMo: delegates to
+           ``elmo.gl.backend.modern.entities.atoms.setup``.
+        """
         from elmo.gl.backend.modern.entities.atoms.setup import (
             setup_atom_vao as _setup_atom_vao,
         )

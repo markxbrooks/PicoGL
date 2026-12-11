@@ -6,6 +6,27 @@ build-backend = "setuptools.build_meta"
 where = ["."]
 include = ["picogl*"]
 
+# Shaders and mesh/texture assets live inside the package and are loaded at
+# runtime. Without this they are omitted from the wheel and shader loading
+# fails on an installed copy.
+[tool.setuptools.package-data]
+"*" = [
+    "*.glsl",
+    "*.obj",
+    "*.mtl",
+    "*.json",
+    "*.txt",
+    "*.pdb",
+    "*.DDS",
+    "*.tga",
+    "*.bmp",
+    "*.png",
+    "*.jpg",
+    "*.fbx",
+    "*.bin",
+    "*.molviewspec",
+]
+
 [project]
 name = "picogl"
 version = "0.2.0"
@@ -15,16 +36,56 @@ authors = [
     { name = "Mark Brooks", email = "mark.x.brooks@gmail.com" }
 ]
 license = { text = "MIT" }
-requires-python = ">=3.8"
+# 3.10 is the real floor: the package uses @dataclass(slots=True), which is
+# 3.10+, in core modules such as picogl/core/view/transform.py.
+requires-python = ">=3.10"
 dependencies = [
     "PyOpenGL",
     "numpy",
     "pyglm",
     "tqdm",
     "typing_extensions",
+    "decologr",
+    "picoui",
+    "pillow",
+    "pyrr",
+]
+
+# NOT DECLARABLE: "molib".
+#
+# 98 picogl modules import molib (mostly molib.pdb.coordinate.coordinate
+# .Coordinate3D, used as the core 3D coordinate type in camera, transform,
+# lighting and draw code). The required package is
+# https://github.com/markxbrooks/MoLib, which is not on PyPI.
+#
+# The name "molib" on PyPI belongs to an unrelated project ("Manny's code
+# snippets"), so listing molib here would silently install the wrong package
+# and leave those 98 modules broken. Install it from source instead:
+#
+#     pip install git+https://github.com/markxbrooks/MoLib.git
+#
+# See requirements-dev.txt. Until MoLib is published under a free name (or
+# Coordinate3D is replaced by a picogl-native vector type), picogl is not
+# installable from PyPI alone.
+
+[project.optional-dependencies]
+# Qt is optional by design: core modules must not import PySide6 at module
+# load time, so GLUT-only apps stay Qt-free.
+qt = ["PySide6"]
+test = ["pytest"]
+docs = [
+    "sphinx>=7.0.0",
+    "sphinx-autoapi>=3.0.0",
+    "alabaster>=0.7.16",
+    "sphinx_rtd_theme",
 ]
 
 [project.urls]
 Homepage = "https://github.com/markxbrooks/picogl"
 Source = "https://github.com/markxbrooks/picogl"
 Issues = "https://github.com/markxbrooks/picogl/issues"
+
+[tool.pytest.ini_options]
+# picogl/tests holds the authoritative suite. Files named test_* under
+# picogl/examples are runnable demos, not tests, and are excluded.
+testpaths = ["picogl/tests"]

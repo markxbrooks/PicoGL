@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # Authoritative packaging gate. Builds a wheel, installs it into a clean
+  # environment and imports every library module. This is what catches
+  # undeclared dependencies, modules orphaned by a refactor, and shaders or
+  # meshes that are loaded at runtime but missing from the wheel.
+  packaging:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10 is the floor: picogl uses @dataclass(slots=True).
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install system OpenGL libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libglu1-mesa libglib2.0-0 freeglut3-dev
+
+      - name: Build wheel
+        run: |
+          python -m pip install --upgrade pip build
+          # A stale build/ silently reintroduces deleted modules into the
+          # wheel, so always build from a clean tree.
+          rm -rf build dist ./*.egg-info
+          python -m build --wheel
+
+      - name: Install the wheel into a clean environment
+        run: |
+          pip install dist/picogl-*.whl
+          # molib cannot be declared in pyproject.toml: the name on PyPI
+          # belongs to an unrelated project. See requirements-dev.txt.
+          pip install "molib @ git+https://github.com/markxbrooks/MoLib.git"
+
+      # Both steps below run outside the checkout. From the repo root,
+      # "import picogl" would resolve to the ./picogl source directory instead
+      # of the installed wheel, and the gate would prove nothing.
+      - name: Assert shader assets shipped in the wheel
+        working-directory: /tmp
+        run: |
+          python - <<'PY'
+          import pathlib, picogl
+          root = pathlib.Path(picogl.__file__).parent
+          glsl = list(root.rglob("*.glsl"))
+          print(f"{len(glsl)} .glsl files present in the installed package")
+          assert "site-packages" in str(root), f"not the installed copy: {root}"
+          assert glsl, "no GLSL shaders were installed: check package-data"
+          PY
+
+      - name: Import every library module
+        # No exceptions: picogl must import standalone, with ElMo absent.
+        working-directory: /tmp
+        run: python "$GITHUB_WORKSPACE/tools/import_smoke.py"
+
+  # The picogl/tests suite is the authoritative test suite (see
+  # [tool.pytest.ini_options] in pyproject.toml). Files named test_*.py under
+  # picogl/examples are runnable demos, not tests, and are excluded.
+  #
+  # Non-blocking for now: the suite carries pre-existing failures, mostly
+  # mock.patch targets left pointing at names that earlier refactors moved.
+  # Make this blocking once that is cleaned up.
+  tests:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install system OpenGL libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libglu1-mesa libglib2.0-0 freeglut3-dev
+
+      - name: Install picogl and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run the test suite
+        run: pytest -q
