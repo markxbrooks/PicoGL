@@ -10,16 +10,14 @@ from picogl.backend.gl.api import (
     gl_generate_buffers,
     gl_vertex_attrib_pointer,
 )
-from picogl.backend.gl.api.shader import gl_uniform_matrix_4fv
 from picogl.backend.gl.api.vertex.attrib_array.generate import (
     gl_enable_vertex_attrib_array,
 )
 from picogl.backend.gl.enums import GLBufferTarget, GLDrawMode, GLNumeric, GLUsageHint
-from picogl.backend.modern.core.shader.program import ShaderProgram
-from picogl.backend.modern.core.uniform.location import gl_get_uniform_location
+from picogl import ShaderProgram
 from picogl.backend.modern.renderers.mesh import ShaderMeshRenderer
 from picogl.boolean import GLBoolean
-from pyglm import glm
+from picogl.shaders.uniform_names import LegacyShaderUniformName
 
 
 class WorldSheet(ShaderMeshRenderer):
@@ -29,7 +27,6 @@ class WorldSheet(ShaderMeshRenderer):
         """constructor"""
         super().__init__()
         self.line_buffer = None
-        self.mvp_id = None
         self.base_dir = base_dir
         self.size = size
 
@@ -40,8 +37,8 @@ class WorldSheet(ShaderMeshRenderer):
             "glsl/utils/worldsheet/fragment.glsl",
             glsl_dir=self.base_dir,
         )
-        self.mvp_id = gl_get_uniform_location(self.shader.program, "mvp_matrix")
-        if self.mvp_id == -1:
+        loc = self.shader.get_uniform_location(LegacyShaderUniformName.MVP_MATRIX)
+        if loc == -1:
             raise RuntimeError("MVP uniform not found in shader")
 
     def load_object(self):
@@ -65,9 +62,7 @@ class WorldSheet(ShaderMeshRenderer):
 
     def render(self, mvp_matrix, view_matrix, projection_matrix):
         self.shader.begin()
-        gl_uniform_matrix_4fv(
-            self.mvp_id, 1, GLBoolean.FALSE, glm.value_ptr(mvp_matrix)
-        )
+        self.shader.set_mvp(mvp_matrix)
 
         gl_enable_vertex_attrib_array(0)
         gl_bind_buffer(GLBufferTarget.ARRAY, self.line_buffer)

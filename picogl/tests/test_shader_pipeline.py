@@ -1,7 +1,6 @@
 """Tests for split legacy and shader pipelines."""
 
 import unittest
-import warnings
 from unittest.mock import MagicMock, patch
 
 from picogl.backend.geometry.factory import LegacyBinding
@@ -30,7 +29,7 @@ class TestShaderPipeline(unittest.TestCase):
 
     def test_unbind_calls_gl_use_program_zero(self):
         with patch(
-            "picogl.backend.modern.core.pipeline.shader_pipeline.glUseProgram"
+            "picogl.backend.modern.core.pipeline.shader_pipeline.gl_use_program"
         ) as use:
             pipeline = ShaderPipeline(MagicMock())
             pipeline.bind()
@@ -40,7 +39,7 @@ class TestShaderPipeline(unittest.TestCase):
 
     def test_unbind_without_bind_is_no_op(self):
         with patch(
-            "picogl.backend.modern.core.pipeline.shader_pipeline.glUseProgram"
+            "picogl.backend.modern.core.pipeline.shader_pipeline.gl_use_program"
         ) as use:
             ShaderPipeline(MagicMock()).unbind()
 
@@ -86,15 +85,11 @@ class TestGLBackendPipelines(unittest.TestCase):
         self.assertIs(backend.shader, pipeline)
         self.assertIs(pipeline.program, program)
 
-    def test_pipeline_property_is_deprecated_alias_for_legacy(self):
+    def test_legacy_and_shader_pipelines_are_distinct(self):
         backend = GLBackend(binding=LegacyBinding())
-
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            pipeline = backend.pipeline
-
-        self.assertIs(pipeline, backend.legacy)
-        self.assertTrue(any("deprecated" in str(w.message).lower() for w in caught))
+        self.assertIsNotNone(backend.legacy)
+        self.assertIsNotNone(backend.shader)
+        self.assertIsNot(backend.legacy, backend.shader)
 
 
 if __name__ == "__main__":

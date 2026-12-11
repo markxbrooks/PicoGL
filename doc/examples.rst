@@ -15,9 +15,8 @@ A simple colored cube demonstrating basic mesh rendering.
 
 .. code-block:: python
 
-   from picogl.renderer import MeshData
-   from picogl.ui.backend.glut.window.object import RenderWindow
-   from examples.data.cube_data import g_vertex_buffer_data, g_color_buffer_data
+   from picogl import MeshData, RenderWindow
+   from picogl.examples.data.cube_data import g_vertex_buffer_data, g_color_buffer_data
 
    data = MeshData.from_raw(vertices=g_vertex_buffer_data, colors=g_color_buffer_data)
    window = RenderWindow(width=800, height=600, title="Cube", data=data)
@@ -45,8 +44,7 @@ A 3D teapot model with lighting and shading.
 
 .. code-block:: python
 
-   from picogl.renderer import MeshData
-   from picogl.ui.backend.glut.window.object import RenderWindow
+   from picogl import MeshData, RenderWindow
    from picogl.utils.loader.object import ObjectLoader
 
    # Load teapot data

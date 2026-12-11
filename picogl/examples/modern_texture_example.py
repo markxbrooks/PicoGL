@@ -15,7 +15,7 @@ if sys.platform.startswith("linux"):
 
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
 from picogl.examples.data.cube_data import g_uv_buffer_data, g_vertex_buffer_data
-from picogl.renderer import MeshData
+from picogl import MeshData
 from picogl.ui.backend.glut.window.textured_mesh import (
     TexturedMeshRenderer,
     TexturedRendererSpec,

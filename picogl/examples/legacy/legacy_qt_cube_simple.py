@@ -60,19 +60,22 @@ except ImportError:
 
             QT_VERSION = "PyQt6"
         except ImportError:
-            print("Error: No Qt installation found")
-            print("Please install one of: PySide6, PyQt5, or PyQt6")
-            sys.exit(1)
+            QT_VERSION = None
+
+if QT_VERSION is None:
+    raise ImportError(
+        "No Qt installation found. Install one of: PySide6, PyQt5, or PyQt6"
+    )
 
 try:
     from OpenGL.GL import glGetError, glRotatef
     from OpenGL.raw.GLU import gluLookAt
-except ImportError:
-    print("Error: PyOpenGL not available")
-    print("Please install PyOpenGL: pip install PyOpenGL PyOpenGL_accelerate")
-    sys.exit(1)
+except ImportError as exc:  # pragma: no cover - import-time availability
+    raise ImportError(
+        "PyOpenGL is required: pip install PyOpenGL PyOpenGL_accelerate"
+    ) from exc
 
-from picogl.backend.geometry.factory import LegacyBinding
+from picogl.legacy import LegacyBinding
 from picogl.backend.gl.backend import GLBackend
 from picogl.backend.gl.capability import GLFixedFunctionCapability
 from picogl.backend.gl.enums import GLBitMask
@@ -263,7 +266,8 @@ class SimpleQtCubeWindow(QMainWindow):
             super().keyPressEvent(event)
 
 
-def main():
+def main() -> int:
+    """Run the simple Qt cube window."""
     print("Starting PicoGL Simple Qt Cube Renderer...")
     app = QApplication(sys.argv)
     window = SimpleQtCubeWindow()
@@ -276,6 +280,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
-
-"""test"""
+    raise SystemExit(main())

@@ -195,7 +195,7 @@ def test_picogl_imports():
     print("\nTesting PicoGL imports...")
 
     try:
-        from picogl.renderer import MeshData
+        from picogl import MeshData
 
         print("  ✅ picogl.renderer.MeshData imported successfully")
     except ImportError as e:
@@ -218,7 +218,7 @@ def test_mesh_creation():
     print("\nTesting mesh creation...")
 
     try:
-        from picogl.renderer import MeshData
+        from picogl import MeshData
 
         # Create test data
         vertices = np.array([-1, -1, -1, 1, 1, 1], dtype=np.float32)

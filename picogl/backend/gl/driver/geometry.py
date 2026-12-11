@@ -1,13 +1,5 @@
 """
 Mesh binding and indexed draw operations.
-
-Handles the binding of GPU-based meshes and facilitates draw operations
-using various strategies, including indexed draw and array draw functionalities.
-Provides both static and class methods for draw operations.
-
-Classes:
-    GLGeometryDriver: Utility for binding, draw, and managing GPU meshes.
-
 """
 
 from picogl.backend.geometry.mesh import GPUMesh
@@ -25,17 +17,12 @@ class GLGeometryDriver:
         self.binding = binding
 
     def draw_gpu_mesh(self, gpu_mesh: GPUMesh, mode) -> None:
-        """Bind and draw a uploaded GPU mesh."""
+        """Bind and draw an uploaded GPU mesh."""
         gpu_mesh.bind()
         try:
             gpu_mesh.draw(gl_value(mode))
         finally:
             gpu_mesh.unbind()
-
-    def draw_mesh(self, mesh, mode):
-        """Deprecated: bind and draw through the binding strategy shim."""
-        self.binding.bind_mesh(mesh)
-        self.binding.draw(mesh, gl_value(mode))
 
     @staticmethod
     def draw_elements(mode, indices):

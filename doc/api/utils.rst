@@ -223,15 +223,20 @@ Texture Loading
 
 .. code-block:: python
 
-   # Load with options
+   from picogl.backend.gl.api import gl_tex_parameter
+   from picogl.texture.gltexparam import GLTexParam
+   from picogl.texture.gltexture import GLTexture
+   from picogl.utils.loader.texture import TextureLoader
+
+   # Load texture (PIL path flips vertically and builds mipmaps)
    loader = TextureLoader("texture.png")
-   loader.set_options(
-       flip_vertical=True,
-       generate_mipmaps=True,
-       wrap_mode=GL_REPEAT
+   target = GLTexture.TEXTURE_2D
+   gl_tex_parameter(
+       target=target, pname=GLTexture.TEXTURE_WRAP_S, param=GLTexParam.REPEAT
    )
-   
-   texture = loader.load()
+   gl_tex_parameter(
+       target=target, pname=GLTexture.TEXTURE_WRAP_T, param=GLTexParam.REPEAT
+   )
 
 **Error Handling**:
 

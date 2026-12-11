@@ -6,14 +6,17 @@ from unittest.mock import patch
 from picogl.backend.gl.api.frame import prepare_viewport
 from picogl.backend.gl.enums import GLBitMask
 from picogl.backend.gl.enums.point_size import GLPointCapability
+from picogl.core.viewport import Viewport
 
 
 class RecordingFrame:
     def __init__(self, calls):
         self.calls = calls
 
-    def viewport(self, x, y, width, height):
-        self.calls.append(("viewport", x, y, width, height))
+    def set_viewport(self, viewport: Viewport):
+        self.calls.append(
+            ("viewport", viewport.x, viewport.y, viewport.width, viewport.height)
+        )
 
     def set_clear_color(self, color):
         self.calls.append(("set_clear_color", color))
@@ -50,7 +53,7 @@ class TestPrepareViewport(unittest.TestCase):
     def test_prepare_viewport_delegates_to_backend(self):
         backend = RecordingBackend()
 
-        with patch("picogl.frame.platform.system", return_value="Darwin"):
+        with patch("picogl.backend.gl.api.frame.get_dpr", return_value=2):
             prepare_viewport(320, 240, backend)
 
         self.assertEqual(

@@ -15,7 +15,7 @@ _MIN_BOND_LENGTH = 1e-12
 
 _EMPTY_POSITIONS = empty_vec3()
 _EMPTY_NORMALS = empty_vec3()
-_EMPTY_INDICES = empty_vec3()
+_EMPTY_INDICES = np.empty((0,), dtype=np.uint32)
 
 
 @functools.lru_cache(maxsize=32)

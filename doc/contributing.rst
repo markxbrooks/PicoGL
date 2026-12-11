@@ -11,7 +11,7 @@ Prerequisites
 
 Before contributing, ensure you have:
 
-* Python 3.7 or higher
+* Python 3.8 or higher
 * Git installed
 * A GitHub account
 * Basic knowledge of OpenGL and Python

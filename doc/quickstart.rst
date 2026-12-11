@@ -8,7 +8,7 @@ Prerequisites
 
 Before starting, make sure you have:
 
-* Python 3.7 or higher
+* Python 3.8 or higher
 * PicoGL installed (see :doc:`installation`)
 * A system with OpenGL support
 
@@ -19,8 +19,7 @@ Let's create a simple program that displays a colored cube:
 
 .. code-block:: python
 
-   from picogl.renderer import MeshData
-   from picogl.ui.backend.glut.window.object import RenderWindow
+   from picogl import MeshData, RenderWindow
    import numpy as np
 
    def main():

@@ -2,25 +2,15 @@ import os
 import sys
 
 import numpy as np
+import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
+from OpenGL.GL import *  # noqa: F401,F403
+from OpenGL.GLU import *  # noqa: F401,F403
+from OpenGL.GLUT import *  # noqa: F401,F403
 from picogl.backend.gl.api.enable import gl_enable
 from picogl.backend.gl.enums import GLDrawMode
 from picogl.backend.gl.state.immediate import gl_immediate_drawing
+from picogl.examples.utils.runtime import require_display
 from picogl.ui.backend.glut.mouse import RotationInteraction
-
-# Check for display before importing OpenGL
-if os.environ.get("DISPLAY") is None and os.name != "nt":
-    print("❌ No display available. This requires a graphical environment.")
-    print("   Try running on a system with X11, Wayland, or macOS display.")
-    sys.exit(1)
-
-try:
-    from OpenGL.GL import *
-    from OpenGL.GLU import *
-    from OpenGL.GLUT import *
-except ImportError as e:
-    print(f"❌ Failed to import OpenGL modules: {e}")
-    print("   Install with: pip install PyOpenGL PyOpenGL_accelerate")
-    sys.exit(1)
 
 # Optional: if you want to demonstrate templating
 try:
@@ -240,6 +230,7 @@ def reshape(width, height):
 
 
 def main():
+    require_display()
     try:
         glutInit(sys.argv)
         glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH)

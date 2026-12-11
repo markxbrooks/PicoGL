@@ -116,9 +116,9 @@ class LegacyTeapotRenderer(LegacyRenderer):
 
 def main() -> None:
     """Main function."""
-    if os.environ.get("DISPLAY") is None and os.name != "nt":
-        print("❌ No display available. This requires a graphical environment.")
-        sys.exit(1)
+    from picogl.examples.utils.runtime import require_display
+
+    require_display()
 
     try:
         base_dir = Path(__file__).resolve().parent

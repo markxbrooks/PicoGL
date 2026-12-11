@@ -8,7 +8,7 @@ Prerequisites
 
 Before installing PicoGL, ensure you have the following:
 
-* **Python 3.7 or higher**
+* **Python 3.8 or higher**
 * **OpenGL drivers** for your graphics card
 * **Development tools** (for building from source)
 
@@ -18,7 +18,7 @@ Platform-Specific Requirements
 Windows
 ~~~~~~~
 
-1. **Install Python 3.7+** from `python.org <https://www.python.org/downloads/>`_
+1. **Install Python 3.8+** from `python.org <https://www.python.org/downloads/>`_
 2. **Install Visual Studio Build Tools** (for compiling extensions)
 3. **Update graphics drivers** to the latest version
 
@@ -33,7 +33,7 @@ Windows
 macOS
 ~~~~~
 
-1. **Install Python 3.7+** using Homebrew or from python.org
+1. **Install Python 3.8+** using Homebrew or from python.org
 2. **Install Xcode Command Line Tools**:
 
    .. code-block:: bash
@@ -57,7 +57,7 @@ macOS
 Linux (Ubuntu/Debian)
 ~~~~~~~~~~~~~~~~~~~~~
 
-1. **Install Python 3.7+** and development tools:
+1. **Install Python 3.8+** and development tools:
 
    .. code-block:: bash
 
@@ -82,7 +82,7 @@ Linux (Ubuntu/Debian)
 Linux (CentOS/RHEL/Fedora)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. **Install Python 3.7+** and development tools:
+1. **Install Python 3.8+** and development tools:
 
    .. code-block:: bash
 

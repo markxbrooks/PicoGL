@@ -137,7 +137,7 @@ def test_picogl_imports():
     print("\nTesting PicoGL imports...")
 
     try:
-        from picogl.renderer import MeshData
+        from picogl import MeshData
 
         print("  ✅ picogl.renderer.MeshData imported successfully")
     except ImportError as e:

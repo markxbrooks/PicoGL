@@ -3,7 +3,7 @@
 from unittest import TestCase
 
 from picogl.backend.legacy.core.renderer import LegacyRenderer
-from picogl.examples.legacy_cube_minimal import MinimalCubeRenderer
+from picogl.examples.legacy.legacy_cube_minimal import MinimalCubeRenderer
 from picogl.examples.legacy_teapot import LegacyTeapotRenderer
 
 

@@ -6,6 +6,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import pytest
+
+pytest.importorskip("molib")
+
 from molib.core.constants import MoLibConstant
 from molib.gl.mesh.calpha import CalphaMeshBuilder
 from picogl.backend.gl.enums import GLDrawMode

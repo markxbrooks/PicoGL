@@ -9,7 +9,7 @@ x, y, and z attributes.
 from collections.abc import Sequence
 from typing import Any, Protocol, Union
 
-from molib.pdb.coordinate.coordinate import Coordinate3D
+from picogl.core.coordinate import Coordinate3D
 from OpenGL.raw.GLU import gluLookAt
 
 

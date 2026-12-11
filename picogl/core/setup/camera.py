@@ -1,4 +1,4 @@
-from molib.pdb.coordinate.coordinate import Coordinate3D
+from picogl.core.coordinate import Coordinate3D
 from picogl.backend.glu.lookat import glu_look_at_coords
 
 

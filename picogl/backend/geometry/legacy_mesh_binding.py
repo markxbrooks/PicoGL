@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from picogl.backend.gl.api import (
+from picogl.backend.gl.api.client_state import (
     gl_disable_legacy_client_state,
     gl_enable_legacy_client_state,
 )

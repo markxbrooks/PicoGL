@@ -71,7 +71,7 @@ class TestTextureRenderer(unittest.TestCase):
 
         # Mock OpenGL functions and dependencies
         self.gl_patches = [
-            patch("picogl.renderer.texture.GLContext"),
+            patch("picogl.renderer.texture.GLResourceRegistry"),
             patch("picogl.renderer.texture.MeshData"),
             patch("picogl.renderer.texture.ObjectRenderer"),
             patch("picogl.renderer.texture.TextureLoader"),

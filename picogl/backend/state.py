@@ -691,16 +691,27 @@ class DrawCommand:
             elif hasattr(self.texture, "bind"):
                 self.texture.bind()
 
-        if self.mode is not None and hasattr(backend, "geometry"):
-            backend.geometry.draw_mesh(self.mesh, self.mode)
-        elif self.mode is not None and hasattr(backend, "draw_mesh"):
-            backend.draw_mesh(self.mesh, self.mode)
-        elif hasattr(self.mesh, "draw"):
+        if self.mode is not None:
+            try:
+                geometry = backend.geometry
+            except AttributeError:
+                geometry = None
+            if geometry is not None:
+                mesh = self.mesh
+                try:
+                    bind = mesh.bind
+                except AttributeError:
+                    mesh = geometry.binding.upload(mesh)
+                else:
+                    del bind
+                geometry.draw_gpu_mesh(mesh, self.mode)
+                return
+        try:
             self.mesh.draw()
-        else:
+        except AttributeError as exc:
             raise TypeError(
-                "DrawCommand requires a mode/backend draw_mesh or a drawable mesh."
-            )
+                "DrawCommand requires a mode/backend geometry driver or a drawable mesh."
+            ) from exc
 
 
 @dataclass

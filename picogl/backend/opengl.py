@@ -4,15 +4,9 @@ gl Backend Interface.
 This module provides an interface for a gl backend implementation, which
 offers functionalities for managing OpenGL state, draw meshes, managing
 materials, handling client-side arrays, and interacting with texture.
-
-Classes:
-    GLBackend: A class defining the interface for the gl backend with
-               various methods for rendering and managing rendering states.
 """
 
-import warnings
 from abc import ABC, abstractmethod
-from typing import Any, Protocol, runtime_checkable
 
 from picogl.backend.geometry.factory import (
     GLBindingStrategy,
@@ -28,7 +22,6 @@ from picogl.backend.legacy.core.pipeline import (
 __all__ = [
     "AbstractGLBackend",
     "GLBindingStrategy",
-    "GLPipeline",
     "GLLegacyPipeline",
     "LegacyBinding",
     "LegacyPipeline",
@@ -68,20 +61,3 @@ class AbstractGLBackend(ABC):
 
     @abstractmethod
     def draw_elements(self, mode: int, indices): ...
-
-
-@runtime_checkable
-class GLPipeline(LegacyPipelineProtocol, Protocol):
-    """
-    Deprecated alias for :class:`LegacyPipelineProtocol`.
-
-    Do not use for new code. Modern rendering uses :class:`~picogl.backend.modern.core.pipeline.ShaderPipeline`.
-    """
-
-
-def _warn_deprecated_glpipeline() -> None:
-    warnings.warn(
-        "GLPipeline is deprecated; use LegacyPipeline or ShaderPipeline explicitly",
-        DeprecationWarning,
-        stacklevel=3,
-    )

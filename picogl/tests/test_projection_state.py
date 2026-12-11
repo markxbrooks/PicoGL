@@ -13,23 +13,23 @@ from pyglm import glm
 def test_projection_config_is_instantiable_and_equal():
     cfg = ProjectionConfig(aspect=16 / 9)
     assert cfg.fovy == 45.0
-    assert cfg.near == 1.0
+    assert cfg.near == 5.0
     assert cfg.far == 1000.0
     assert cfg.aspect == 16 / 9
-    assert cfg == ProjectionConfig(fovy=45.0, aspect=16 / 9, near=1.0, far=1000.0)
+    assert cfg == ProjectionConfig(fovy=45.0, aspect=16 / 9, near=5.0, far=1000.0)
     assert FOVY == 45.0
     assert ProjectionConfig().with_size(800, 400).aspect == 2.0
     assert ProjectionConfig.fovy == 45.0
 
 
 def test_projection_config_matrix_matches_glm_perspective():
-    cfg = ProjectionConfig(fovy=45.0, aspect=1.5, near=1.0, far=1000.0)
+    cfg = ProjectionConfig(fovy=45.0, aspect=1.5, near=5.0, far=1000.0)
     got = glm_mat4_to_np(cfg.matrix())
-    want = glm_mat4_to_np(glm.perspective(glm.radians(45.0), 1.5, 1.0, 1000.0))
+    want = glm_mat4_to_np(glm.perspective(glm.radians(45.0), 1.5, 5.0, 1000.0))
     np.testing.assert_allclose(got, want, rtol=1e-5)
     # Optional aspect override must not mutate the config.
     got_override = glm_mat4_to_np(cfg.matrix(aspect=2.0))
-    want_override = glm_mat4_to_np(glm.perspective(glm.radians(45.0), 2.0, 1.0, 1000.0))
+    want_override = glm_mat4_to_np(glm.perspective(glm.radians(45.0), 2.0, 5.0, 1000.0))
     np.testing.assert_allclose(got_override, want_override, rtol=1e-5)
     assert cfg.aspect == 1.5
 
@@ -60,7 +60,7 @@ def test_glu_projection_apply_is_cached():
         state.apply(cfg)
         state.apply(cfg)
         assert perspective.call_count == 1
-        perspective.assert_called_once_with(45.0, 1.5, 1.0, 1000.0)
+        perspective.assert_called_once_with(45.0, 1.5, 5.0, 1000.0)
         assert load_identity.call_count == 1
         assert matrix_mode.call_count == 2
         state.apply(cfg.with_aspect(2.0))
@@ -71,7 +71,7 @@ def test_glm_projection_matches_glm_perspective():
     state = GLMProjectionState()
     cfg = ProjectionConfig(aspect=1.5)
     state.apply(cfg)
-    expected = glm.perspective(glm.radians(45.0), 1.5, 1.0, 1000.0)
+    expected = glm.perspective(glm.radians(45.0), 1.5, 5.0, 1000.0)
     got = glm_mat4_to_np(state.matrix)
     want = glm_mat4_to_np(expected)
     np.testing.assert_allclose(got, want, rtol=1e-5)

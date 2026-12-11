@@ -8,6 +8,7 @@ mesh data and texture loading.
 
 from pathlib import Path
 
+import numpy as np
 from picogl.renderer import GLResourceRegistry, MeshData
 from picogl.renderer.object import ObjectRenderer
 from picogl.utils.loader.texture import TextureLoader
@@ -51,10 +52,10 @@ class TextureRenderer(ObjectRenderer):
         texture_path = self.get_texture_filename()
         self.texture = texture = TextureLoader(texture_path)
         self.context.texture_id = texture.texture_gl_id
-        if texture.inversed_v_coords:
-            for index, _ in enumerate(self.data.texcoords):
-                if index % 2:
-                    self.data.texcoords[index] = 1.0 - self.data.texcoords[index]
+        if texture.inversed_v_coords and self.data.texcoords is not None:
+            uvs = np.asarray(self.data.texcoords, dtype=np.float32).reshape(-1, 2)
+            uvs[:, 1] = 1.0 - uvs[:, 1]
+            self.data.texcoords = uvs
 
     def get_texture_filename(self):
         """

@@ -48,10 +48,9 @@ def main() -> None:
     print("🧪 Legacy PicoGL Cube")
     print("=" * 40)
 
-    if os.environ.get("DISPLAY") is None and os.name != "nt":
-        print("❌ No display available. This requires a graphical environment.")
-        print("   Try running on a system with X11, Wayland, or macOS display.")
-        sys.exit(1)
+    from picogl.examples.utils.runtime import require_display
+
+    require_display()
 
     try:
         renderer = LegacyCubeRenderer(

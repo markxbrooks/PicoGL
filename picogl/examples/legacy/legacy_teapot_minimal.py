@@ -1,62 +1,55 @@
 #!/usr/bin/env python3
-"""Minimal Legacy PicoGL Teapot - Maximum Compatibility.
+"""Minimal legacy teapot using built-in GLUT solid/wire teapot.
 
-This is the most basic teapot renderer possible that works on any system
-with basic OpenGL support, including older macOS systems.
-
-Features:
-- Uses only built-in OpenGL primitives
-- No external dependencies beyond PyOpenGL
-- No PicoGL library required
-- Works with OpenGL 1.x/2.x
-- Interactive rotation and zoom
-- Minimal error handling for maximum compatibility
+Works on OpenGL 1.x/2.x compatibility profiles (including older macOS).
 """
+
+from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
+# Allow ``python path/to/this_file.py`` without an editable install.
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
+
+import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
 from picogl.backend.glut.buffers import glut_swap_buffers
 from picogl.backend.glut.glut_renderer import GlutRenderer
 from picogl.core.draw.teapot import draw_teapot
-
-# Check for display before importing OpenGL
-if os.environ.get("DISPLAY") is None and os.name != "nt":
-    print("❌ No display available. This requires a graphical environment.")
-    print("   Try running on a system with X11, Wayland, or macOS display.")
-    sys.exit(1)
-
-try:
-    from OpenGL.GLU import *
-    from OpenGL.GLUT import *
-except ImportError as e:
-    print(f"❌ Failed to import OpenGL modules: {e}")
-    print("   Install with: pip install PyOpenGL PyOpenGL_accelerate")
-    sys.exit(1)
+from picogl.examples.utils.runtime import require_display
 
 
 class MinimalTeapotRenderer(GlutRenderer):
     """Minimal teapot renderer using only built-in OpenGL primitives."""
 
-    def __init__(self, width=800, height=600, title="Minimal Legacy Teapot"):
-        super().__init__(width, height, title)
+    def __init__(
+        self,
+        width: int = 800,
+        height: int = 600,
+        title: str = "Minimal Legacy Teapot",
+    ) -> None:
+        super().__init__(width=width, height=height, title=title)
         self.update_size(height, width)
         self.title = title
         self.zoom_distance = 5.0
         self.wireframe_mode = False
 
-    def draw_mesh(self):
-        # Draw the teapot
+    def draw_mesh(self) -> None:
         draw_teapot(self.wireframe_mode)
-
         glut_swap_buffers()
 
-    def run(self):
-        """Run the application."""
+    def run(self) -> None:
+        """Initialize GLUT and enter the main loop."""
         self.initialize_glut()
         self.init_gl()
 
-        print("\n🎮 Controls:")
+        print("\nControls:")
         print("   Mouse: Rotate view")
         print("   Mouse wheel: Zoom in/out")
         print("   R: Reset rotation")
@@ -64,15 +57,18 @@ class MinimalTeapotRenderer(GlutRenderer):
         print("   F: Fill mode")
         print("   +/-: Zoom in/out")
         print("   ESC: Exit")
-        print("\n🚀 Starting minimal legacy teapot renderer...")
+        print("\nStarting minimal legacy teapot renderer...")
+
+        from OpenGL.GLUT import glutMainLoop
 
         glutMainLoop()
 
 
-def main():
-    """Main function."""
-    print("🧪 Minimal Legacy PicoGL Teapot")
+def main() -> None:
+    """Entry point."""
+    print("Minimal Legacy PicoGL Teapot")
     print("=" * 40)
+    require_display()
 
     try:
         renderer = MinimalTeapotRenderer(
@@ -81,11 +77,9 @@ def main():
             title="Minimal Legacy PicoGL Teapot (OpenGL 1.x Compatible)",
         )
         renderer.run()
-    except Exception as e:
-        print(f"❌ Error running minimal teapot renderer: {e}")
-        print("   This might be due to OpenGL context issues.")
-        print("   Try running with different OpenGL settings or drivers.")
-        print("   On macOS, try running from Terminal.app or iTerm2.")
+    except Exception as exc:
+        print(f"Error running minimal teapot renderer: {exc}")
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":

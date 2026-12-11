@@ -28,8 +28,8 @@ if sys.platform.startswith("linux"):
     os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
 
 import picogl.ui.backend.glut.prefer_glut_platform  # noqa: F401
-from picogl.renderer import MeshData
-from picogl.ui.backend.glut.window.object import RenderWindow
+from picogl import MeshData
+from picogl import RenderWindow
 from picogl.utils.loader.object import ObjectLoader
 
 BASE_DIR = Path(__file__).resolve().parent

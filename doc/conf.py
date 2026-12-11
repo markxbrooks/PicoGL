@@ -12,11 +12,13 @@ sys.path.insert(0, os.path.abspath('..'))
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
+from picogl.project import __version__ as _picogl_version
+
 project = 'PicoGL'
 copyright = '2025, PicoGL Contributors'
 author = 'PicoGL Contributors'
-release = '0.2.0'
-version = '0.2.0'
+release = _picogl_version
+version = _picogl_version
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

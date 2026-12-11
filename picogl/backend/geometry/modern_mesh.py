@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
+from picogl.backend.gl.api import gl_draw_elements
+from picogl.backend.gl.enums import GLNumeric
 from picogl.backend.geometry.mesh import GPUMesh
 
 if TYPE_CHECKING:
@@ -31,22 +33,52 @@ class ModernMesh(GPUMesh):
             self._gl_mesh.upload()
             self._gl_mesh.bind()
             return
-        if self._vao is not None and hasattr(self._vao, "__enter__"):
-            self._vao.__enter__()
+        if self._vao is None:
+            return
+        try:
+            enter = self._vao.__enter__
+        except AttributeError:
+            try:
+                self._vao.bind()
+            except AttributeError:
+                return
+        else:
+            enter()
 
     def unbind(self) -> None:
         if self._gl_mesh is not None:
             self._gl_mesh.unbind()
-        elif self._vao is not None and hasattr(self._vao, "__exit__"):
-            self._vao.__exit__(None, None, None)
+            return
+        if self._vao is None:
+            return
+        try:
+            exit_ = self._vao.__exit__
+        except AttributeError:
+            try:
+                self._vao.unbind()
+            except AttributeError:
+                return
+        else:
+            exit_(None, None, None)
 
     def draw(self, mode: int) -> None:
         if self._gl_mesh is not None:
             self._gl_mesh.draw(mode=mode)
             return
-        mesh = getattr(self._vao, "mesh", None)
-        if mesh is not None and hasattr(mesh, "draw"):
+        try:
+            mesh = self._vao.mesh
+        except AttributeError:
+            mesh = None
+        if mesh is not None:
             mesh.draw(mode=mode)
+            return
+        if self._index_count:
+            gl_draw_elements(
+                int(self._index_count),
+                GLNumeric.UNSIGNED_INT,
+                mode,
+                pointer=None,
+            )
             return
         raise RuntimeError("ModernMesh has no GLMesh or MeshData to draw")
 
