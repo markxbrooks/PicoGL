@@ -218,12 +218,12 @@ Prerequisites
 ~~~~~~~~~~~~~
 
 **Minimal Examples**:
-* Python 3.8+
+* Python 3.10+
 * PyOpenGL
 * GLUT (usually included with PyOpenGL)
 
 **Fixed Examples**:
-* Python 3.8+
+* Python 3.10+
 * PyOpenGL
 * GLUT
 * NumPy

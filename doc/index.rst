@@ -56,7 +56,7 @@ Installation
 Requirements
 ------------
 
-* Python 3.8+
+* Python 3.10+
 * System OpenGL drivers
 * PyOpenGL
 * NumPy

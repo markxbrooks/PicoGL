@@ -17,8 +17,7 @@ fails, an exception is raised with the compilation error message.
 :return: Shader ID of the compiled shader.
 :rtype: int
 
-:raises Exception: If the shader compilation fails, an exception is raised
-                   with the associated error log.
+:raises GLResourceError: If the shader compilation fails, with the driver log.
 """
 
 from OpenGL.GL import GL_COMPILE_STATUS
@@ -32,6 +31,7 @@ from picogl.backend.gl.api.shader import (
 )
 from picogl.backend.modern.core.shader.helpers import log_gl_error
 from picogl.boolean import GLBoolean
+from picogl.errors import GLResourceError
 
 
 def compile_shader(shader_program: int, shader_type: "GLShader", source: str) -> int:
@@ -44,13 +44,13 @@ def compile_shader(shader_program: int, shader_type: "GLShader", source: str) ->
     :return int
     """
     if not shader_program:
-        raise RuntimeError("shader_program cannot be None")
+        raise GLResourceError("Cannot compile a shader without a valid program handle")
     shader = gl_create_shader(shader_type)  # pylint: disable=E1111
     gl_shader_source(shader, source)
     gl_compile_shader(shader)
     if GLBoolean.TRUE != gl_get_shader_iv(shader, GL_COMPILE_STATUS):
         err = gl_get_shader_info_log(shader)
-        raise Exception(err)
+        raise GLResourceError(f"Shader compilation failed (type {shader_type}): {err}")
     gl_attach_shader(shader_program, shader)
     log_gl_error()
     return shader

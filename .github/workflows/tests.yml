@@ -34,3 +34,26 @@ jobs:
           PYTEST_ADDOPTS: "-q"
         run: |
           python -m pytest picogl/tests/
+
+  headless-gl:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: xcb
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      PICOGL_REQUIRE_GL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Mesa and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dri libglu1-mesa xvfb
+      - name: Install PicoGL test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,qt]"
+      - name: Run real OpenGL integration tests
+        run: xvfb-run -a python -m pytest picogl/tests/integration -q

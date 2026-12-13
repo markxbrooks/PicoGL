@@ -29,6 +29,7 @@ from picogl.backend.modern.core.shader.files import ShaderFiles
 from picogl.backend.modern.core.shader.helpers import log_gl_error, read_shader_source
 from picogl.backend.modern.core.uniform.location_value import set_uniform_location_value
 from picogl.boolean import GLBoolean
+from picogl.errors import GLResourceError
 from picogl.shaders.uniform import get_uniform_location
 from pyglm import glm
 
@@ -126,7 +127,7 @@ class ShaderCompiler:
         gl_link_program(program)
         if GLBoolean.TRUE != gl_get_program_iv(program=program, pname=GL_LINK_STATUS):
             err = gl_get_program_info_log(program)
-            raise RuntimeError(f"Shader link failed: {err}")
+            raise GLResourceError(f"Shader program {program} link failed: {err}")
         log_gl_error()
         return program
 
@@ -314,7 +315,7 @@ class ShaderProgram:
             program=self.program, pname=GL_LINK_STATUS
         ):
             err = gl_get_program_info_log(self.program)
-            raise RuntimeError(f"Shader link failed: {err}")
+            raise GLResourceError(f"Shader program {program} link failed: {err}")
         log_gl_error()
 
     def uniform(self, name: str, value):

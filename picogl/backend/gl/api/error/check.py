@@ -1,15 +1,10 @@
-"""
-Error checking
-"""
-
-from __future__ import annotations
+"""OpenGL error checks that turn driver errors into actionable exceptions."""
 
 from OpenGL.raw.GL.VERSION.GL_1_0 import GL_NO_ERROR, glGetError
 from OpenGL.raw.GLU import gluErrorString
 
-from decologr import Decologr as log
+from picogl.errors import GLResourceError
 
-# Re-export for callers that must not import OpenGL directly.
 __all__ = [
     "GL_NO_ERROR",
     "check_error_after",
@@ -25,36 +20,39 @@ def glu_error_string(error: int) -> bytes | str:
     return gluErrorString(error)
 
 
-def gl_check_errors():
-    """
-    check_errors
-
-    :return:
-    """
+def _raise_if_error(operation: str) -> None:
+    """Raise a typed resource error when the current context reports an error."""
     error = glGetError()
     if error != GL_NO_ERROR:
-        log.message(f"GL ERROR: {gluErrorString(error)}")
+        description = glu_error_string(error)
+        raise GLResourceError(
+            f"OpenGL error after {operation}: {error} ({description})"
+        )
+
+
+def gl_check_errors() -> None:
+    """Raise :class:`GLResourceError` for the next pending OpenGL error."""
+    _raise_if_error("OpenGL operation")
 
 
 def check_error_after(label: str = "") -> None:
+    """Raise :class:`GLResourceError` when an error followed *label*.
+
+    :param label: Operation or resource context associated with the GL call.
+    :raises GLResourceError: When OpenGL reports an error.
     """
-    check_error_after
+    _raise_if_error(label or "OpenGL operation")
 
-    :param label: str
-    :return: None
+
+def gl_check_error(chain_id: str = "") -> None:
+    """Raise :class:`GLResourceError` when the checked operation failed.
+
+    :param chain_id: Identifier for the setup operation or resource chain.
+    :raises GLResourceError: When OpenGL reports an error.
     """
-    err = glGetError()
-    if err != GL_NO_ERROR:
-        log.error(f"⚠️ OpenGL error after {label}: {err}")
+    _raise_if_error(f"VAO setup for chain {chain_id}" if chain_id else "VAO setup")
 
 
-def gl_check_error(chain_id: str = ""):
-    """gl_check_error"""
-    err = glGetError()
-    if err != GL_NO_ERROR:
-        log.warning(f"⚠️ GL error after VAO setup for chain {chain_id}: {err}")
-
-
-def gl_get_error():
-    """gl get error"""
+def gl_get_error() -> int:
+    """Return the next raw OpenGL error code without interpreting it."""
     return glGetError()

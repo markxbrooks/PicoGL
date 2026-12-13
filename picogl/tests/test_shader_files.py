@@ -8,6 +8,7 @@ from unittest.mock import patch
 from picogl.backend.modern.core.shader.files import ShaderFiles
 from picogl.backend.modern.core.shader.helpers import read_shader_source
 from picogl.backend.modern.core.shader.program import ShaderCompiler
+from picogl.errors import GLResourceError
 
 
 class TestShaderFiles(unittest.TestCase):
@@ -59,6 +60,20 @@ class TestShaderCompiler(unittest.TestCase):
         create.assert_called_once()
         link.assert_called_once_with(7)
         self.assertEqual(compile_shader.call_count, 2)
+
+    @patch("picogl.backend.modern.core.shader.compile.gl_get_shader_info_log", return_value="bad GLSL")
+    @patch("picogl.backend.modern.core.shader.compile.gl_get_shader_iv", return_value=0)
+    @patch("picogl.backend.modern.core.shader.compile.gl_compile_shader")
+    @patch("picogl.backend.modern.core.shader.compile.gl_shader_source")
+    @patch("picogl.backend.modern.core.shader.compile.gl_create_shader", return_value=12)
+    def test_compile_failure_raises_typed_resource_error(
+        self, create, source, compile_gl, status, info_log
+    ):
+        from picogl.backend.modern.core.shader.compile import compile_shader
+
+        with self.assertRaisesRegex(GLResourceError, "Shader compilation failed.*bad GLSL"):
+            compile_shader(7, 35633, "invalid")
+
 
 
 if __name__ == "__main__":

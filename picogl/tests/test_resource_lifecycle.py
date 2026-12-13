@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from picogl.backend.geometry.mesh import GPUMesh
+from picogl.errors import GLContextError
 from picogl.renderer.glmesh import GLMesh
 from picogl.renderer.meshdata import MeshData
 
@@ -68,3 +69,18 @@ def test_meshdata_draw_emits_deprecation(recwarn: pytest.WarningsRecorder) -> No
     with patch("picogl.renderer.meshdata.execute_draw_spec"):
         mesh.draw()
     assert any(issubclass(w.category, DeprecationWarning) for w in recwarn)
+
+
+def test_glmesh_delete_retains_resource_when_context_is_invalid() -> None:
+    gl_mesh = GLMesh(vertices=np.zeros((3, 3), dtype=np.float32))
+    vao = MagicMock()
+    vao.is_valid_in_current_context.return_value = False
+    gl_mesh.vao = vao
+    gl_mesh.index_count = 3
+
+    with pytest.raises(GLContextError, match="owning context"):
+        gl_mesh.delete()
+
+    assert gl_mesh.vao is vao
+    assert gl_mesh.index_count == 3
+    vao.delete.assert_not_called()

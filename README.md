@@ -34,7 +34,7 @@ Version **0.3.0** (`picogl.project.__version__`).
 
 | | |
 |---|---|
-| Python | 3.8+ |
+| Python | 3.10+ |
 | Core deps | PyOpenGL, NumPy, pyglm, decologr (see `pyproject.toml`) |
 | GLUT windows | freeglut / system GLUT |
 | Qt windows | optional `PyQt6` (`pip install picogl[qt]`) |

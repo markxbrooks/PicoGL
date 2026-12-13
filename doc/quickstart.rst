@@ -8,7 +8,7 @@ Prerequisites
 
 Before starting, make sure you have:
 
-* Python 3.8 or higher
+* Python 3.10 or higher
 * PicoGL installed (see :doc:`installation`)
 * A system with OpenGL support
 

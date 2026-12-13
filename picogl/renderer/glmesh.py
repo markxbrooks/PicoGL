@@ -20,34 +20,13 @@ from picogl.gpu.buffers.attributes import AttributeSpec
 from picogl.gpu.buffers.helper import as_vec3_array
 from picogl.gpu.buffers.mesh_owner import MeshDataOwner
 from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
+from picogl.errors import GLContextError
 from picogl.gpu.layouts import get_layout_for_shader_type
 from picogl.renderer.draw_spec import MeshDrawSpec, execute_draw_spec
 from picogl.shaders.type import ShaderType
 
 if TYPE_CHECKING:
     from picogl.renderer.meshdata import MeshData
-
-
-def expand_triangle_vertices_and_colors(
-    a: int,
-    b: int,
-    c: int,
-    colors: ndarray,
-    expanded_colors: ndarray,
-    expanded_vertices: ndarray,
-    triangle_index: int,
-    vertices: ndarray,
-) -> None:
-    """
-    expand_triangle_vertices_and_colors
-    """
-    expanded_vertices[3 * triangle_index + 0] = vertices[a]
-    expanded_vertices[3 * triangle_index + 1] = vertices[b]
-    expanded_vertices[3 * triangle_index + 2] = vertices[c]
-
-    expanded_colors[3 * triangle_index + 0] = colors[a]
-    expanded_colors[3 * triangle_index + 1] = colors[b]
-    expanded_colors[3 * triangle_index + 2] = colors[c]
 
 
 def empty_triangle_vertices(triangle_count: int, components: int = 3) -> ndarray:
@@ -154,29 +133,18 @@ class GLMesh(MeshDataOwner):
         if self.indices is None or self.indices.size == 0:
             raise ValueError("Cannot expand: no indices to expand from")
 
-        # For each triangle, fetch its three vertices and associated attributes
-        v = self.vertices
-        c = self.colors
-        n = self.normals
-        t = self.uvs
+        # Gather all per-vertex attributes in triangle order. NumPy's advanced
+        # indexing produces owned arrays, so replacing the source arrays below
+        # cannot mutate or alias the input mesh data.
+        indices = self.indices
+        vertex_count = self.vertices.shape[0]
+        if np.any(indices >= vertex_count):
+            raise ValueError("Cannot expand: face index is outside the vertex array")
 
-        # Build per-triangle vertex lists
-        tri_count = self.indices.size // 3
-        expanded_v = empty_triangle_vertices(tri_count)
-        expanded_c = empty_triangle_vertices(tri_count)
-        expanded_n = empty_triangle_vertices(tri_count)
-        expanded_t = empty_triangle_vertices(
-            tri_count, components=2
-        )  # np.empty((tri_count * 3, 2), dtype=np.float32)
-
-        for i in range(tri_count):
-            a = self.indices[3 * i + 0]
-            b = self.indices[3 * i + 1]
-            cidx = self.indices[3 * i + 2]
-
-            expand_vertices_colors(a, b, c, cidx, expanded_c, expanded_v, i, v)
-
-            expand_vertices_colors(a, b, t, cidx, expanded_t, expanded_n, i, n)
+        expanded_v = self.vertices[indices].copy()
+        expanded_c = self.colors[indices].copy()
+        expanded_n = self.normals[indices].copy()
+        expanded_t = self.uvs[indices].copy()
 
         self._expanded_vertices = expanded_v
         self._expanded_colors = expanded_c
@@ -235,6 +203,7 @@ class GLMesh(MeshDataOwner):
     def _color_attrib_index(self) -> int:
         """Vertex attribute index for the color buffer in this mesh layout."""
         from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
+from picogl.errors import GLContextError
 
         for attr in self._layout_descriptor.attributes:
             if attr.vbo_type == VBOType.CBO:
@@ -323,12 +292,20 @@ class GLMesh(MeshDataOwner):
         if self.vao:
             self.vao.__exit__(None, None, None)
 
-    def delete(self):
-        """Free GPU resources (idempotent)."""
-        if self.vao:
-            gl_release_vertex_array_object(self.vao)
-            self.vao = None
-            self.index_count = 0
+    def delete(self) -> None:
+        """Free GPU resources (idempotent).
+
+        The VAO reference is retained if its owning OpenGL context is unavailable
+        or deletion fails, allowing cleanup to be retried safely.
+        """
+        vao = self.vao
+        if vao is None:
+            return
+        if not vao.is_valid_in_current_context():
+            raise GLContextError("Cannot delete GLMesh outside its owning context")
+        gl_release_vertex_array_object(vao)
+        self.vao = None
+        self.index_count = 0
 
     def close(self) -> None:
         """Alias for :meth:`delete`."""
