@@ -349,13 +349,17 @@ class VertexArrayObject(VertexBase, GLResource):
         :return: None
         """
         for vbo in self.vbos:
-            gl_delete_buffers(vbo)
+            if vbo.handle is not None:
+                gl_delete_buffers(vbo.handle)
+                vbo.handle = None
         self.vbos.clear()
         self.attributes.clear()
         self._vbos_by_attribute.clear()
 
-        if self.ebo:
-            gl_delete_buffers(self.ebo)
+        if self.ebo is not None:
+            if self.ebo.handle is not None:
+                gl_delete_buffers(self.ebo.handle)
+                self.ebo.handle = None
             self.ebo = None
 
         self.named_vbos.clear()
