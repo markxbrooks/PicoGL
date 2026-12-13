@@ -283,14 +283,14 @@ PicoGL uses setuptools for packaging:
 .. code-block:: toml
 
    [build-system]
-   requires = ["setuptools>=45", "wheel"]
+   requires = ["setuptools>=77.0", "wheel"]
    build-backend = "setuptools.build_meta"
    
    [project]
    name = "picogl"
    version = "1.0.0"
    description = "Lightweight Python OpenGL wrapper"
-   requires-python = ">=3.7"
+   requires-python = ">=3.10"
    dependencies = [
        "numpy>=1.19.0",
        "PyOpenGL>=3.1.0",
@@ -322,7 +322,7 @@ PicoGL uses setuptools for packaging:
        name="picogl",
        version="1.0.0",
        packages=find_packages(),
-       python_requires=">=3.7",
+       python_requires=">=3.10",
        install_requires=[
            "numpy>=1.19.0",
            "PyOpenGL>=3.1.0",
@@ -349,7 +349,7 @@ Development Dependencies
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Core Dependencies**:
-* Python 3.8+
+* Python 3.10+
 * NumPy
 * PyOpenGL
 * PyGLM

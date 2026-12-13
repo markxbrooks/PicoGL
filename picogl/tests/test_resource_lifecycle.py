@@ -11,6 +11,7 @@ from picogl.backend.geometry.mesh import GPUMesh
 from picogl.errors import GLContextError
 from picogl.renderer.glmesh import GLMesh
 from picogl.renderer.meshdata import MeshData
+from picogl.backend.modern.core.shader.program import ShaderProgram
 
 
 def test_gpumesh_close_aliases_delete() -> None:
@@ -84,3 +85,20 @@ def test_glmesh_delete_retains_resource_when_context_is_invalid() -> None:
     assert gl_mesh.vao is vao
     assert gl_mesh.index_count == 3
     vao.delete.assert_not_called()
+
+
+def test_shader_program_delete_frees_program_once() -> None:
+    program = ShaderProgram(shader_name="owned")
+    with patch("picogl.backend.modern.core.shader.program.log_gl_error"):
+        program.program = 42
+
+    with (
+        patch("picogl.backend.modern.core.shader.program.require_gl_context"),
+        patch("picogl.backend.modern.core.shader.program.glGetIntegerv", return_value=0),
+        patch("picogl.backend.modern.core.shader.program.glDeleteProgram") as delete,
+    ):
+        program.delete()
+        program.delete()
+
+    delete.assert_called_once_with(42)
+    assert program.program is None

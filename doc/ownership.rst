@@ -4,9 +4,15 @@ Resource ownership
 Contract
 --------
 
-* **Context-bound.** VAOs, VBOs, shaders, and textures belong to the OpenGL
-  context that created them. They are not movable across contexts and are not
-  thread-safe.
+* **Context and thread confined.** VAOs, shader programs, textures, and the
+  stateful GL resource registry must be used on their creating thread with a
+  current OpenGL context. VAOs, shader programs, and the registry also reject
+  use from a different Qt context when a Qt binding is active. Textures check
+  thread ownership and require a current context. VAOs cannot be reused through
+  a shared context.
+* **CPU data.** ``MeshData`` owns CPU arrays and creates no OpenGL resources.
+  It is mutable and is not safe to read while another thread mutates or deletes
+  its arrays. Immutable layout descriptors and enum values can be shared.
 * **Explicit owner.** The object that allocates a GPU handle owns it:
 
   * ``GLMesh`` / ``ModernMesh`` owns the ``VertexArrayObject`` and its buffers
@@ -22,8 +28,10 @@ Contract
   valid VAO in the same context, or deletes and recreates if the context is
   invalid.
 * **Context destruction.** Destroying the window/context invalidates all
-  handles. Do not draw or delete after teardown unless the implementation
-  guards against it.
+  handles. Deletion requires the owning context to be current; if it is not,
+  PicoGL raises ``GLContextError`` and keeps the owning object available for a
+  cleanup retry while that context is still usable. After permanent context
+  destruction, the driver reclaims its resources with the context.
 
 Example
 -------

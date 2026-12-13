@@ -55,19 +55,23 @@ class TestShaderCompiler(unittest.TestCase):
         return_value=7,
     )
     def test_init_shader_callable_without_instance(self, create, link, compile_shader):
-        program = ShaderCompiler.init_shader("void main() {}", "void main() {}")
+        with patch(
+            "picogl.backend.modern.core.shader.program.require_gl_context"
+        ):
+            program = ShaderCompiler.init_shader("void main() {}", "void main() {}")
         self.assertEqual(program, 7)
         create.assert_called_once()
         link.assert_called_once_with(7)
         self.assertEqual(compile_shader.call_count, 2)
 
+    @patch("picogl.backend.modern.core.shader.compile.glDeleteShader")
     @patch("picogl.backend.modern.core.shader.compile.gl_get_shader_info_log", return_value="bad GLSL")
     @patch("picogl.backend.modern.core.shader.compile.gl_get_shader_iv", return_value=0)
     @patch("picogl.backend.modern.core.shader.compile.gl_compile_shader")
     @patch("picogl.backend.modern.core.shader.compile.gl_shader_source")
     @patch("picogl.backend.modern.core.shader.compile.gl_create_shader", return_value=12)
     def test_compile_failure_raises_typed_resource_error(
-        self, create, source, compile_gl, status, info_log
+        self, create, source, compile_gl, status, info_log, delete_shader
     ):
         from picogl.backend.modern.core.shader.compile import compile_shader
 

@@ -20,7 +20,7 @@ fails, an exception is raised with the compilation error message.
 :raises GLResourceError: If the shader compilation fails, with the driver log.
 """
 
-from OpenGL.GL import GL_COMPILE_STATUS
+from OpenGL.GL import GL_COMPILE_STATUS, glDeleteShader
 from picogl.backend.gl.api.shader import (
     gl_attach_shader,
     gl_compile_shader,
@@ -46,11 +46,21 @@ def compile_shader(shader_program: int, shader_type: "GLShader", source: str) ->
     if not shader_program:
         raise GLResourceError("Cannot compile a shader without a valid program handle")
     shader = gl_create_shader(shader_type)  # pylint: disable=E1111
-    gl_shader_source(shader, source)
-    gl_compile_shader(shader)
-    if GLBoolean.TRUE != gl_get_shader_iv(shader, GL_COMPILE_STATUS):
-        err = gl_get_shader_info_log(shader)
-        raise GLResourceError(f"Shader compilation failed (type {shader_type}): {err}")
-    gl_attach_shader(shader_program, shader)
-    log_gl_error()
+    try:
+        gl_shader_source(shader, source)
+        gl_compile_shader(shader)
+        if GLBoolean.TRUE != gl_get_shader_iv(shader, GL_COMPILE_STATUS):
+            err = gl_get_shader_info_log(shader)
+            raise GLResourceError(
+                f"Shader compilation failed (type {shader_type}): {err}"
+            )
+        gl_attach_shader(shader_program, shader)
+        log_gl_error()
+    except Exception:
+        glDeleteShader(shader)
+        raise
+
+    # Mark the attached shader for deletion; OpenGL frees it when the program
+    # detaches it, so the program remains valid and no standalone shader leaks.
+    glDeleteShader(shader)
     return shader

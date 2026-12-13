@@ -19,10 +19,12 @@ Example Usage:
 
 """
 
+import threading
 from typing import Any
 
 from numpy import ndarray
 from picogl.backend.gl.api import gl_gen_textures, gl_teximage2d
+from picogl.errors import GLContextError
 from picogl.backend.gl.enums import GLNumeric
 from picogl.core.color import GLColor
 from picogl.texture.binding import gl_bound_texture
@@ -32,11 +34,20 @@ from picogl.texture.texture_spec import TextureSpec
 class Texture2D:
     """Texture 2D"""
 
-    def __init__(self, spec: TextureSpec, data: ndarray | None = None):
+    def __init__(self, spec: TextureSpec, data: ndarray | None = None) -> None:
         self.spec = spec
         self.data = data
-        self.handle = None  # assigned by backend
+        self.handle: int | None = None  # assigned by backend
         self.initialized = False
+        self._owner_thread_id: int | None = None
+
+    def validate_thread(self) -> None:
+        """Reject use of an allocated texture from a different thread."""
+        if (
+            self._owner_thread_id is not None
+            and threading.get_ident() != self._owner_thread_id
+        ):
+            raise GLContextError("Texture used from a different thread")
 
 
 def upload_texture_2d(

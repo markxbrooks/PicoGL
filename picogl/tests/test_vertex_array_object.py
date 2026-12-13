@@ -97,6 +97,7 @@ class TestVertexArrayObject(unittest.TestCase):
                 "is_valid_in_current_context",
                 return_value=True,
             ),
+            patch.object(VertexArrayObject, "validate_context"),
         ]
 
         # Start all patches

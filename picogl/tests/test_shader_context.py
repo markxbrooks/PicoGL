@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from picogl.backend.modern.core.shader.program import ShaderProgram
+from picogl.errors import GLContextError
 from picogl.shaders.manager import ShaderManager
 from picogl.shaders.type import ShaderType
 
@@ -16,7 +17,7 @@ class TestShaderContext(unittest.TestCase):
     def test_shader_program_bind_requires_context(self, _avail):
         program = ShaderProgram(shader_name="test")
         program.program = 1
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(GLContextError):
             program.bind()
 
     @patch(

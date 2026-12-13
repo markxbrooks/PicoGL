@@ -27,6 +27,7 @@ Intended for OpenGL 3.0+ with VAO support.
 """
 
 import sys
+import threading
 from contextlib import contextmanager, nullcontext
 from typing import Any, Optional, Union
 
@@ -41,6 +42,7 @@ from picogl.backend.gl.api.vertex.attrib_pointer import (
     gl_vertex_attrib_pointer,
 )
 from picogl.backend.gl.api.vertex.enable_array import gl_enable_vertex_array
+from picogl.errors import GLContextError
 from picogl.backend.gl.enums import GLDrawMode, GLUsageHint
 from picogl.backend.modern.core.vertex.array.draw_spec import DrawSpec
 from picogl.backend.modern.core.vertex.array.helpers import point_rendering
@@ -61,11 +63,12 @@ SILENT_VAO = True
 
 
 def _qopengl_context_class() -> Any | None:
-    """Return QOpenGLContext only if PySide6.QtGui is already imported."""
-    qtgui = sys.modules.get("PySide6.QtGui")
-    if qtgui is None:
-        return None
-    return getattr(qtgui, "QOpenGLContext", None)
+    """Return an already-imported Qt OpenGL context class without importing Qt."""
+    for module_name in ("PySide6.QtGui", "PyQt6.QtGui"):
+        qtgui = sys.modules.get(module_name)
+        if qtgui is not None:
+            return getattr(qtgui, "QOpenGLContext", None)
+    return None
 
 
 def _current_qt_gl_context() -> Any | None:
@@ -106,28 +109,32 @@ class GLResource:
 
     def __init__(self, handle):
         self._creation_context = _current_qt_gl_context()
+        self._creation_thread_id = threading.get_ident()
         self._deleted = False
-        self._handle = None
+        self._handle = handle
 
     @property
     def context(self):
         return self._creation_context
 
-    def validate_context(self):
+    def validate_context(self) -> None:
+        """Reject use from another thread or a different Qt GL context."""
+        if threading.get_ident() != self._creation_thread_id:
+            raise GLContextError("OpenGL resource used from a different thread")
+
         if _qopengl_context_class() is None:
+            from picogl.backend.modern.core.shader.context import gl_context_available
+
+            if not gl_context_available():
+                raise GLContextError("No current OpenGL context")
             return
+
         ctx = _current_qt_gl_context()
-
         if ctx is None:
-            raise RuntimeError("No current gl context")
+            raise GLContextError("No current OpenGL context")
+        if self._creation_context is None or ctx is not self._creation_context:
+            raise GLContextError("OpenGL resource used from a different context")
 
-        if self._creation_context is None:
-            raise RuntimeError("Resource has no creation context")
-
-        if ctx is not self._creation_context:
-            raise RuntimeError(
-                f"Context mismatch: created in {self._creation_context}, current {ctx}"
-            )
 
 
 class VertexArrayObject(VertexBase, GLResource):
@@ -179,31 +186,20 @@ class VertexArrayObject(VertexBase, GLResource):
             self.add_ebo(data=np.asarray(indices))
 
     def is_valid_in_current_context(self) -> bool:
-        if _qopengl_context_class() is None:
-            return True
-        ctx = _current_qt_gl_context()
-
-        # GLUT / non-Qt: PySide6 may be installed but no QOpenGLContext is current.
-        # Resources created and used there have _creation_context is None.
-        if self._creation_context is None and ctx is None:
-            return True
-
-        if ctx is None:
+        """Return whether this VAO can be used in the current thread/context."""
+        try:
+            self.validate_context()
+        except GLContextError:
             return False
 
-        # Fast path: correct context
-        if ctx is self.context:
-            return True
-
-        # Optional fallback: gl-level validation (ONLY if sharing contexts exist)
+        handle = self.handle
+        if handle is None or int(handle) <= 0:
+            return False
         try:
-            handle = getattr(self, "handle", None)
-            if handle:
-                return bool(gl_is_vertex_array(handle))
+            return bool(gl_is_vertex_array(int(handle)))
         except Exception:
             return False
 
-        return False
 
     def set_layout(self, layout: LayoutDescriptor | None) -> None:
         """Configure the VAO from a layout descriptor."""
@@ -234,31 +230,24 @@ class VertexArrayObject(VertexBase, GLResource):
 
     @contextmanager
     def bound(self):
-        if not self.bind():
-            raise RuntimeError("Failed to bind VAO")
+        self.bind()
         try:
             yield
         finally:
             self.unbind()
 
-    def bind(self) -> Union["VertexArrayObject", None]:
-        """
-        Bind the VAO for use in rendering.
-        :return: True if bound, False if skipped (wrong context — avoids GL_INVALID_OPERATION/segfault).
-        """
+    def bind(self) -> "VertexArrayObject":
+        """Bind this VAO, raising if it is invalid in the current context."""
         if not self.is_valid_in_current_context():
-            log.error(
-                "VAO created in different gl context; skipping bind to avoid invalid operation",
-                scope=self.__class__.__name__,
+            raise GLContextError(
+                "Cannot bind VAO outside its creating thread and OpenGL context"
             )
-            return None
         gl_bind_vertex_array(self.handle)
         return self
 
-    def unbind(self):
-        """
-        Unbind the VAO by binding to zero.
-        """
+    def unbind(self) -> None:
+        """Unbind this VAO in its creating thread and OpenGL context."""
+        self.validate_context()
         gl_bind_vertex_array(0)
 
     def delete(self):
@@ -266,6 +255,7 @@ class VertexArrayObject(VertexBase, GLResource):
         Delete the VAO from GPU memory (idempotent).
         """
         if self.handle is not None and int(self.handle) > 0:
+            self.validate_context()
             gl_delete_vertex_arrays(int(self.handle))
             self.handle = 0
 

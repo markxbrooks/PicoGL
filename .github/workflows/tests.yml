@@ -55,5 +55,19 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev,qt]"
+      - name: Check wheel contents
+        run: |
+          python -m pip wheel --no-deps . --wheel-dir /tmp/picogl-wheel
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel_path = next(Path("/tmp/picogl-wheel").glob("picogl-*.whl"))
+          with ZipFile(wheel_path) as wheel:
+              names = set(wheel.namelist())
+          assert "picogl/__init__.py" in names
+          assert "picogl/renderer/glmesh.py" in names
+          assert not any(name.startswith("elmo/") for name in names)
+          PY
       - name: Run real OpenGL integration tests
         run: xvfb-run -a python -m pytest picogl/tests/integration -q

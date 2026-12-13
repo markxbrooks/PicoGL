@@ -11,16 +11,16 @@ from typing import TYPE_CHECKING, Any, Literal, Optional, Union
 
 import numpy as np
 from numpy import dtype, floating, generic, ndarray
-from numpy._typing import _64Bit
+
 from picogl.backend.gl.api.glcleanup import gl_release_vertex_array_object
 from picogl.backend.gl.enums import GLDrawMode, GLNumeric
 from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
 from picogl.core.rgbcolor import RGBTuple
 from picogl.gpu.buffers.attributes import AttributeSpec
 from picogl.gpu.buffers.helper import as_vec3_array
+from picogl.errors import GLContextError
 from picogl.gpu.buffers.mesh_owner import MeshDataOwner
 from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
-from picogl.errors import GLContextError
 from picogl.gpu.layouts import get_layout_for_shader_type
 from picogl.renderer.draw_spec import MeshDrawSpec, execute_draw_spec
 from picogl.shaders.type import ShaderType
@@ -164,7 +164,7 @@ class GLMesh(MeshDataOwner):
         cls,
         mesh: "MeshData",
         *,
-        vertex_layout: Union[
+        vertex_layout: Literal[
             ShaderType.ISOSURFACE,
             ShaderType.RIBBONS,
             ShaderType.TEXTURES,
@@ -176,6 +176,8 @@ class GLMesh(MeshDataOwner):
 
         Parameters
         ----------
+
+        registry_label: str
         mesh : MeshData
             Must have vertices (Nx3). Indices are optional; geometry without
             indices is rendered directly with ``glDrawArrays``.
@@ -203,7 +205,6 @@ class GLMesh(MeshDataOwner):
     def _color_attrib_index(self) -> int:
         """Vertex attribute index for the color buffer in this mesh layout."""
         from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
-from picogl.errors import GLContextError
 
         for attr in self._layout_descriptor.attributes:
             if attr.vbo_type == VBOType.CBO:

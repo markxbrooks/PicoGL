@@ -3,6 +3,22 @@
 from __future__ import annotations
 
 from OpenGL import GL as gl
+from picogl.errors import GLContextError
+
+
+def current_qt_context():
+    """Return a current context from an already-imported Qt binding, if any."""
+    import sys
+
+    if "PySide6.QtGui" in sys.modules:
+        from PySide6.QtGui import QOpenGLContext
+
+        return QOpenGLContext.currentContext()
+    if "PyQt6.QtGui" in sys.modules:
+        from PyQt6.QtGui import QOpenGLContext
+
+        return QOpenGLContext.currentContext()
+    return None
 
 
 def clear_gl_errors(max_clear: int = 8) -> None:
@@ -19,11 +35,9 @@ def gl_context_available() -> bool:
     # shiboken into GLUT-only apps and can hard-fail on NumPy ABI mismatches.
     import sys
 
-    if "PySide6.QtGui" in sys.modules:
+    if "PySide6.QtGui" in sys.modules or "PyQt6.QtGui" in sys.modules:
         try:
-            from PySide6.QtGui import QOpenGLContext
-
-            ctx = QOpenGLContext.currentContext()
+            ctx = current_qt_context()
             return bool(ctx is not None and ctx.isValid())
         except Exception:
             return False
@@ -35,7 +49,7 @@ def gl_context_available() -> bool:
 
 def require_gl_context(operation: str) -> None:
     if not gl_context_available():
-        raise RuntimeError(
+        raise GLContextError(
             f"{operation} requires a current OpenGL context "
             "(call from initializeGL / paintGL with the widget context current)"
         )
