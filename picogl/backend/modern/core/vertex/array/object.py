@@ -109,6 +109,9 @@ class GLResource:
 
     def __init__(self, handle):
         self._creation_context = _current_qt_gl_context()
+        from picogl.backend.modern.core.shader.context import qt_context_identity
+
+        self._creation_context_identity = qt_context_identity(self._creation_context)
         self._creation_thread_id = threading.get_ident()
         self._deleted = False
         self._handle = handle
@@ -132,7 +135,13 @@ class GLResource:
         ctx = _current_qt_gl_context()
         if ctx is None:
             raise GLContextError("No current OpenGL context")
-        if self._creation_context is None or ctx is not self._creation_context:
+        from picogl.backend.modern.core.shader.context import qt_context_identity
+
+        current_identity = qt_context_identity(ctx)
+        if (
+            self._creation_context_identity is None
+            or current_identity != self._creation_context_identity
+        ):
             raise GLContextError("OpenGL resource used from a different context")
 
 
@@ -166,6 +175,9 @@ class VertexArrayObject(VertexBase, GLResource):
                     "glGenVertexArrays not available — OpenGL context not ready"
                 )
         super().__init__(handle)
+        # VertexBase's constructor chain does not reach GLResource, which
+        # records the creating context and thread that validate_context checks.
+        GLResource.__init__(self, handle)
         self.attributes: list[AttributeSpec] = []
         self.vbos = []
         self.named_vbos: dict[str, VertexBuffer] = {}
@@ -237,11 +249,20 @@ class VertexArrayObject(VertexBase, GLResource):
             self.unbind()
 
     def bind(self) -> "VertexArrayObject":
-        """Bind this VAO, raising if it is invalid in the current context."""
-        if not self.is_valid_in_current_context():
+        """Bind this VAO, raising if it is invalid in the current context.
+
+        Only the thread, context and handle are checked: ``glIsVertexArray``
+        is false for a generated name until its first bind, so it cannot
+        guard the bind that creates the vertex array.
+        """
+        try:
+            self.validate_context()
+        except GLContextError as error:
             raise GLContextError(
                 "Cannot bind VAO outside its creating thread and OpenGL context"
-            )
+            ) from error
+        if self.handle is None or int(self.handle) <= 0:
+            raise GLContextError("Cannot bind a VAO without a handle")
         gl_bind_vertex_array(self.handle)
         return self
 

@@ -26,6 +26,7 @@ from picogl.backend.modern.core.shader.context import (
     current_qt_context,
     gl_context_available,
     program_is_valid,
+    qt_context_identity,
     require_gl_context,
 )
 from picogl.backend.modern.core.shader.files import ShaderFiles
@@ -154,6 +155,7 @@ class ShaderProgram:
         self.shader_name = shader_name
         self._creation_thread_id = threading.get_ident()
         self._creation_context = current_qt_context()
+        self._creation_context_identity = qt_context_identity(self._creation_context)
         self.vertex_source_file = vertex_source_file
         self.fragment_source_file = fragment_source_file
         self.base_dir = glsl_dir
@@ -292,6 +294,7 @@ class ShaderProgram:
         program = ShaderCompiler.init_shader(vertex_source, fragment_source)
         if self._creation_context is None:
             self._creation_context = current_qt_context()
+            self._creation_context_identity = qt_context_identity(self._creation_context)
         self.program = program
 
     def create_shader_program(self):
@@ -368,9 +371,13 @@ class ShaderProgram:
         if threading.get_ident() != self._creation_thread_id:
             raise GLContextError("Shader program used from a different thread")
         require_gl_context("ShaderProgram operation")
-        if self._creation_context is not None:
-            current_context = current_qt_context()
-            if current_context is not self._creation_context:
+        current_context = current_qt_context()
+        if self._creation_context is None and current_context is not None:
+            self._creation_context = current_context
+            self._creation_context_identity = qt_context_identity(current_context)
+        elif self._creation_context is not None:
+            current_identity = qt_context_identity(current_context)
+            if current_identity != self._creation_context_identity:
                 raise GLContextError(
                     "Shader program used from a different OpenGL context"
                 )

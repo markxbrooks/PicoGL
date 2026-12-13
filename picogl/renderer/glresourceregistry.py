@@ -51,6 +51,9 @@ class GLResourceRegistry:
 
     def __init__(self):
         self._creation_context = _current_qt_context()
+        from picogl.backend.modern.core.shader.context import qt_context_identity
+
+        self._creation_context_identity = qt_context_identity(self._creation_context)
         log.message(
             f"gl context :{id(self._creation_context)}", scope="GLResourceRegistry"
         )
@@ -155,13 +158,45 @@ class GLResourceRegistry:
         ctx = _current_qt_context()
         if ctx is None:
             raise GLContextError("No current OpenGL context")
+        from picogl.backend.modern.core.shader.context import qt_context_identity
+
         if self._creation_context is None:
             # Registries are often constructed with the window, before Qt makes
             # its context current for the first time. Claim it on first use.
             self._creation_context = ctx
+            self._creation_context_identity = qt_context_identity(ctx)
             return
-        if ctx is not self._creation_context:
+        current_identity = qt_context_identity(ctx)
+        if (
+            self._creation_context_identity is None
+            or current_identity != self._creation_context_identity
+        ):
             raise GLContextError("OpenGL registry used from a different context")
+
+    def adopt_current_context(self) -> None:
+        """Forget resources from a lost context and claim the current one.
+
+        Qt recreates a widget's context (for example when it is first shown
+        or reparented) and calls ``initializeGL`` again. Resources made in the
+        old context died with it, so they are dropped without GL calls:
+        deleting them from the new context could free unrelated objects that
+        share their ids.
+
+        :raises GLContextError: When called from another thread
+        """
+        if threading.get_ident() != self._creation_thread_id:
+            raise GLContextError("OpenGL registry used from a different thread")
+        from picogl.backend.modern.core.shader.context import qt_context_identity
+
+        self._cache.clear()
+        self.vaos.clear()
+        self.current_vao = None
+        self.shader = None
+        self.textures.clear()
+        self.active_texture = None
+        self.texture_id = None
+        self._creation_context = _current_qt_context()
+        self._creation_context_identity = qt_context_identity(self._creation_context)
 
     def get_context_key(self, ctx):
         if ctx is None:

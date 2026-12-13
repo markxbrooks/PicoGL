@@ -38,7 +38,11 @@ from typing import Any, Callable, Dict, Iterable, Optional, Tuple, Union
 
 import numpy as np
 from picogl.backend.gl.api.shader import gl_get_uniform_location
-from picogl.backend.modern.core.shader.context import gl_context_available
+from picogl.backend.modern.core.shader.context import (
+    current_qt_context,
+    gl_context_available,
+    qt_context_identity,
+)
 from picogl.backend.modern.core.shader.program import ShaderProgram
 from picogl.backend.modern.core.uniform.location_value import set_uniform_location_value
 from picogl.backend.modern.core.uniform.mvp import shader_uniform_set_mvp
@@ -114,6 +118,8 @@ class ShaderManager:
     current_shader_program: Optional[int] = None
     _initialized: bool = False
     _initializing: bool = False
+    #: Native Qt context the cached programs were compiled in, if known.
+    _context_identity: Optional[Tuple[str, int]] = None
     shader_directory: str = ""
     fallback_shader_directory: str = ""
     adapter: Optional[ShaderLifecycleAdapter] = None
@@ -327,6 +333,18 @@ class ShaderManager:
         else:
             target_dir = str(PICOGL_SHADER_SRC_DIRECTORY)
 
+        current_identity = qt_context_identity(current_qt_context())
+        if self.shaders and self._compiled_in_another_context(current_identity):
+            # Qt recreates a widget's context (e.g. when it is first shown or
+            # reparented) and calls initializeGL again. The old programs died
+            # with their context, so forget them and compile afresh.
+            log.message(
+                "OpenGL context changed; recompiling shader programs",
+                scope="load_shader",
+            )
+            self.forget_shaders()
+            self._initialized = False
+
         if self._initialized:
             if target_dir == str(self.shader_directory):
                 return
@@ -347,6 +365,7 @@ class ShaderManager:
         self._initializing = True
         try:
             self.shader_directory = target_dir
+            self._context_identity = current_identity
             self._notify("on_catalog_reset")
 
             failed = []
@@ -524,6 +543,8 @@ class ShaderManager:
             if program:
                 self.shaders[shader_type] = program
                 self._initialized = True
+                if self._context_identity is None:
+                    self._context_identity = qt_context_identity(current_qt_context())
                 self._notify("on_shader_replaced", shader_type, old_program_id)
             return program
         except Exception as ex:
@@ -536,6 +557,29 @@ class ShaderManager:
     def has(self, shader_type: ShaderType) -> bool:
         """Return whether *shader_type* is registered."""
         return shader_type in self.shaders
+
+    def _compiled_in_another_context(
+        self, current_identity: Optional[Tuple[str, int]]
+    ) -> bool:
+        """Whether the cached programs belong to a context other than the current one."""
+        return (
+            self._context_identity is not None
+            and current_identity is not None
+            and current_identity != self._context_identity
+        )
+
+    def forget_shaders(self) -> None:
+        """Drop cached programs without GL calls, after their context is gone.
+
+        Deleting them from the new context could free an unrelated program
+        that happens to share an id.
+        """
+        self.shaders.clear()
+        self.fallback_shader = None
+        self.current_shader = None
+        self.current_shader_program = None
+        self._context_identity = None
+        self._notify("on_catalog_reset")
 
     def release_shaders(self):
         """

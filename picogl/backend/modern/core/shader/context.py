@@ -21,6 +21,23 @@ def current_qt_context():
     return None
 
 
+def qt_context_identity(context: object | None) -> tuple[str, int] | None:
+    """Return the native Qt context pointer without relying on wrapper identity."""
+    import sys
+
+    if context is None:
+        return None
+    if "PySide6.QtGui" in sys.modules:
+        import shiboken6
+
+        return "PySide6", int(shiboken6.getCppPointer(context)[0])
+    if "PyQt6.QtGui" in sys.modules:
+        from PyQt6 import sip
+
+        return "PyQt6", int(sip.unwrapinstance(context))
+    return None
+
+
 def clear_gl_errors(max_clear: int = 8) -> None:
     """Drain pending gl error so the next call's status is meaningful."""
     for _ in range(max_clear):
