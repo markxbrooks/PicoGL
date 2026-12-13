@@ -1,6 +1,7 @@
 """
 World Sheet Widget
 """
+import os
 
 import numpy as np
 
@@ -28,16 +29,24 @@ class WorldSheet(ShaderMeshRenderer):
         self.base_dir = base_dir
         self.size = size
 
+
+    @property
+    def shader_dir(self) -> str:
+        return "glsl/utils/worldsheet"
+
     def load_shader(self):
         """load shaders"""
         self.shader = ShaderProgram(
-            "glsl/utils/worldsheet/vertex.glsl",
-            "glsl/utils/worldsheet/fragment.glsl",
+            self.compose_shader_file_name("vertex"),
+            self.compose_shader_file_name("fragment"),
             glsl_dir=self.base_dir,
         )
         loc = self.shader.get_uniform_location(LegacyShaderUniformName.MVP_MATRIX)
         if loc == -1:
             raise RuntimeError("MVP uniform not found in shader")
+
+    def compose_shader_file_name(self, file_name: str) -> str:
+        return os.path.join(self.shader_dir, f"{file_name}.glsl")
 
     def load_object(self):
         """load object"""
