@@ -3,6 +3,8 @@ World Sheet Widget
 """
 
 import numpy as np
+
+from picogl.backend.gl.api import gl_bound_vertex_attrib_arrays
 from picogl.backend.gl.api import (
     gl_bind_buffer,
     gl_buffer_data,
@@ -10,15 +12,11 @@ from picogl.backend.gl.api import (
     gl_generate_buffers,
     gl_vertex_attrib_pointer,
 )
-from picogl.backend.gl.api.vertex.attrib_array.generate import (
-    gl_enable_vertex_attrib_array,
-)
 from picogl.backend.gl.enums import GLBufferTarget, GLDrawMode, GLNumeric, GLUsageHint
 from picogl import ShaderProgram
 from picogl.backend.modern.renderers.mesh import ShaderMeshRenderer
 from picogl.boolean import GLBoolean
 from picogl.shaders.uniform_names import LegacyShaderUniformName
-
 
 class WorldSheet(ShaderMeshRenderer):
     """World Sheer Viewer"""
@@ -64,13 +62,10 @@ class WorldSheet(ShaderMeshRenderer):
         self.shader.begin()
         self.shader.set_mvp(mvp_matrix)
 
-        gl_enable_vertex_attrib_array(0)
-        gl_bind_buffer(GLBufferTarget.ARRAY, self.line_buffer)
-        gl_vertex_attrib_pointer(0, 3, GLNumeric.FLOAT, GLBoolean.FALSE, 0, None)
-
-        gl_draw_arrays(GLDrawMode.LINES, 0, len(self.lines) // 3)
-
-        gl_disable_vertex_attrib_array(0)
+        with gl_bound_vertex_attrib_arrays([0]):
+            gl_bind_buffer(GLBufferTarget.ARRAY, self.line_buffer)
+            gl_vertex_attrib_pointer(0, 3, GLNumeric.FLOAT, GLBoolean.FALSE, 0, None)
+            gl_draw_arrays(GLDrawMode.LINES, 0, len(self.lines) // 3)
         self.shader.end()
 
     def run(self):
