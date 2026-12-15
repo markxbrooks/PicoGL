@@ -20,6 +20,15 @@ NORMAL_SAMPLE_COUNT = 12
 NORMAL_RADIUS = 0.5
 NORMAL_LENGTH = 0.2
 
+
+@dataclass(frozen=True)
+class DrawStyle:
+    """Draw Style"""
+    fill_mode: GLFillMode | None = None
+    color: RGBColor | None = None
+    line_width: float | None = None
+    
+
 def draw_teapot(wireframe_mode):
     """Draw the teapot using built-in OpenGL primitives."""
     if wireframe_mode:
