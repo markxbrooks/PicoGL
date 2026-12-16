@@ -11,13 +11,14 @@ from typing import TYPE_CHECKING, Any, Literal, Optional, Union
 
 import numpy as np
 from numpy import dtype, floating, generic, ndarray
-from numpy._typing import _64Bit
+
 from picogl.backend.gl.api.glcleanup import gl_release_vertex_array_object
 from picogl.backend.gl.enums import GLDrawMode, GLNumeric
 from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
 from picogl.core.rgbcolor import RGBTuple
 from picogl.gpu.buffers.attributes import AttributeSpec
 from picogl.gpu.buffers.helper import as_vec3_array
+from picogl.errors import GLContextError
 from picogl.gpu.buffers.mesh_owner import MeshDataOwner
 from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
 from picogl.gpu.layouts import get_layout_for_shader_type
@@ -26,28 +27,6 @@ from picogl.shaders.type import ShaderType
 
 if TYPE_CHECKING:
     from picogl.renderer.meshdata import MeshData
-
-
-def expand_triangle_vertices_and_colors(
-    a: int,
-    b: int,
-    c: int,
-    colors: ndarray,
-    expanded_colors: ndarray,
-    expanded_vertices: ndarray,
-    triangle_index: int,
-    vertices: ndarray,
-) -> None:
-    """
-    expand_triangle_vertices_and_colors
-    """
-    expanded_vertices[3 * triangle_index + 0] = vertices[a]
-    expanded_vertices[3 * triangle_index + 1] = vertices[b]
-    expanded_vertices[3 * triangle_index + 2] = vertices[c]
-
-    expanded_colors[3 * triangle_index + 0] = colors[a]
-    expanded_colors[3 * triangle_index + 1] = colors[b]
-    expanded_colors[3 * triangle_index + 2] = colors[c]
 
 
 def empty_triangle_vertices(triangle_count: int, components: int = 3) -> ndarray:
@@ -154,29 +133,18 @@ class GLMesh(MeshDataOwner):
         if self.indices is None or self.indices.size == 0:
             raise ValueError("Cannot expand: no indices to expand from")
 
-        # For each triangle, fetch its three vertices and associated attributes
-        v = self.vertices
-        c = self.colors
-        n = self.normals
-        t = self.uvs
+        # Gather all per-vertex attributes in triangle order. NumPy's advanced
+        # indexing produces owned arrays, so replacing the source arrays below
+        # cannot mutate or alias the input mesh data.
+        indices = self.indices
+        vertex_count = self.vertices.shape[0]
+        if np.any(indices >= vertex_count):
+            raise ValueError("Cannot expand: face index is outside the vertex array")
 
-        # Build per-triangle vertex lists
-        tri_count = self.indices.size // 3
-        expanded_v = empty_triangle_vertices(tri_count)
-        expanded_c = empty_triangle_vertices(tri_count)
-        expanded_n = empty_triangle_vertices(tri_count)
-        expanded_t = empty_triangle_vertices(
-            tri_count, components=2
-        )  # np.empty((tri_count * 3, 2), dtype=np.float32)
-
-        for i in range(tri_count):
-            a = self.indices[3 * i + 0]
-            b = self.indices[3 * i + 1]
-            cidx = self.indices[3 * i + 2]
-
-            expand_vertices_colors(a, b, c, cidx, expanded_c, expanded_v, i, v)
-
-            expand_vertices_colors(a, b, t, cidx, expanded_t, expanded_n, i, n)
+        expanded_v = self.vertices[indices].copy()
+        expanded_c = self.colors[indices].copy()
+        expanded_n = self.normals[indices].copy()
+        expanded_t = self.uvs[indices].copy()
 
         self._expanded_vertices = expanded_v
         self._expanded_colors = expanded_c
@@ -196,7 +164,7 @@ class GLMesh(MeshDataOwner):
         cls,
         mesh: "MeshData",
         *,
-        vertex_layout: Union[
+        vertex_layout: Literal[
             ShaderType.ISOSURFACE,
             ShaderType.RIBBONS,
             ShaderType.TEXTURES,
@@ -208,6 +176,8 @@ class GLMesh(MeshDataOwner):
 
         Parameters
         ----------
+
+        registry_label: str
         mesh : MeshData
             Must have vertices (Nx3). Indices are optional; geometry without
             indices is rendered directly with ``glDrawArrays``.
@@ -262,28 +232,29 @@ class GLMesh(MeshDataOwner):
         self.vao.update_vbo(index=color_index, data=self.colors)
 
     def upload(self) -> None:
-        """Allocate & fill GPU buffers."""
+        """Allocate and fill GPU buffers."""
 
-        if self.vao:
-            is_valid = getattr(self.vao, "is_valid_in_current_context", None)
-            if callable(is_valid) and not is_valid():
-                self.delete()
-            else:
-                return  # already uploaded
-        vao: Optional[VertexArrayObject] = None
+        if self.vao is not None:
+            if not self.vao.is_valid_in_current_context():
+                raise GLContextError(
+                    "GLMesh VAO is not valid in the current OpenGL context"
+                )
+            return
+
+        # vao: VertexArrayObject | None = None
+        vao = VertexArrayObject(registry_label=self._registry_label)
         try:
-            vao = VertexArrayObject(registry_label=self._registry_label)
             descriptor = self._layout_descriptor
+
             for attr in descriptor.attributes:
                 data = self._get_buffer_data(attr.vbo_type)
-                if data is None or getattr(data, "size", 0) == 0:
+                if data is None or data.size == 0:
                     continue
-
                 vao.add_vbo(attr, data)
 
-            # Legacy fallback: older layouts omitted UV from the descriptor.
+            # Keep this compatibility path only while older descriptors omit UVs.
             if self.uvs is not None and not any(
-                attr.vbo_type == VBOType.UVS for attr in descriptor.attributes
+                    attr.vbo_type == VBOType.UVS for attr in descriptor.attributes
             ):
                 vao.add_vbo(
                     AttributeSpec(
@@ -299,17 +270,19 @@ class GLMesh(MeshDataOwner):
             if self.use_indices:
                 vao.add_ebo(data=self.indices)
 
-            # vao.configure_from_descriptor(descriptor)
-            self.vao = vao
+            index_count = (
+                int(self.indices.size)
+                if self.use_indices
+                else int(self.vertices.shape[0])
+            )
+
             if self.mesh is not None:
                 self.mesh.attach_vao(vao)
-            self.index_count = (
-                self.indices.size if self.use_indices else self.vertices.shape[0]
-            )
+
+            self.vao = vao
+            self.index_count = index_count
             vao = None  # ownership transferred to self.vao
         finally:
-            # If add_vbo/add_ebo failed after VAO gen, drop orphan VAO so the next
-            # upload() retry does not accumulate registry leaks.
             if vao is not None:
                 gl_release_vertex_array_object(vao)
 
@@ -323,12 +296,20 @@ class GLMesh(MeshDataOwner):
         if self.vao:
             self.vao.__exit__(None, None, None)
 
-    def delete(self):
-        """Free GPU resources (idempotent)."""
-        if self.vao:
-            gl_release_vertex_array_object(self.vao)
-            self.vao = None
-            self.index_count = 0
+    def delete(self) -> None:
+        """Free GPU resources (idempotent).
+
+        The VAO reference is retained if its owning OpenGL context is unavailable
+        or deletion fails, allowing cleanup to be retried safely.
+        """
+        vao = self.vao
+        if vao is None:
+            return
+        if not vao.is_valid_in_current_context():
+            raise GLContextError("Cannot delete GLMesh outside its owning context")
+        gl_release_vertex_array_object(vao)
+        self.vao = None
+        self.index_count = 0
 
     def close(self) -> None:
         """Alias for :meth:`delete`."""
@@ -353,20 +334,18 @@ class GLMesh(MeshDataOwner):
         if not self.vao:
             raise RuntimeError("GLMesh not uploaded. Call upload() first.")
         mesh = self.mesh
-        if (
-            mesh is not None
-            and getattr(mesh, "vao", None) is not None
-            and getattr(mesh, "vertices", None) is not None
-        ):
+        if mesh is not None and mesh.vao is not None and mesh.vertices is not None:
             mesh.draw(mode=mode)
             return
+
         draw_mode = mode
         if draw_mode is None:
-            info = getattr(mesh, "draw_info", None)
-            if info is not None:
-                draw_mode = info.mode
-            else:
-                draw_mode = GLDrawMode.TRIANGLES
+            draw_mode = (
+                mesh.draw_info.mode
+                if mesh is not None
+                else GLDrawMode.TRIANGLES
+            )
+
         execute_draw_spec(
             self.vao,
             MeshDrawSpec(

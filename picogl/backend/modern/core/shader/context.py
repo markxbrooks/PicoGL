@@ -3,6 +3,39 @@
 from __future__ import annotations
 
 from OpenGL import GL as gl
+from picogl.errors import GLContextError
+
+
+def current_qt_context():
+    """Return a current context from an already-imported Qt binding, if any."""
+    import sys
+
+    if "PySide6.QtGui" in sys.modules:
+        from PySide6.QtGui import QOpenGLContext
+
+        return QOpenGLContext.currentContext()
+    if "PyQt6.QtGui" in sys.modules:
+        from PyQt6.QtGui import QOpenGLContext
+
+        return QOpenGLContext.currentContext()
+    return None
+
+
+def qt_context_identity(context: object | None) -> tuple[str, int] | None:
+    """Return the native Qt context pointer without relying on wrapper identity."""
+    import sys
+
+    if context is None:
+        return None
+    if "PySide6.QtGui" in sys.modules:
+        import shiboken6
+
+        return "PySide6", int(shiboken6.getCppPointer(context)[0])
+    if "PyQt6.QtGui" in sys.modules:
+        from PyQt6 import sip
+
+        return "PyQt6", int(sip.unwrapinstance(context))
+    return None
 
 
 def clear_gl_errors(max_clear: int = 8) -> None:
@@ -19,11 +52,9 @@ def gl_context_available() -> bool:
     # shiboken into GLUT-only apps and can hard-fail on NumPy ABI mismatches.
     import sys
 
-    if "PySide6.QtGui" in sys.modules:
+    if "PySide6.QtGui" in sys.modules or "PyQt6.QtGui" in sys.modules:
         try:
-            from PySide6.QtGui import QOpenGLContext
-
-            ctx = QOpenGLContext.currentContext()
+            ctx = current_qt_context()
             return bool(ctx is not None and ctx.isValid())
         except Exception:
             return False
@@ -35,7 +66,7 @@ def gl_context_available() -> bool:
 
 def require_gl_context(operation: str) -> None:
     if not gl_context_available():
-        raise RuntimeError(
+        raise GLContextError(
             f"{operation} requires a current OpenGL context "
             "(call from initializeGL / paintGL with the widget context current)"
         )

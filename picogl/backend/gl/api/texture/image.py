@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from array import array
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Union
 
@@ -12,7 +14,13 @@ from OpenGL.constant import (
     LongConstant,
     StringConstant,
 )
-from OpenGL.GL import glCompressedTexImage2D, glTexImage2D
+from OpenGL.GL import (
+    GL_UNPACK_ALIGNMENT,
+    glCompressedTexImage2D,
+    glGetIntegerv,
+    glPixelStorei,
+    glTexImage2D,
+)
 from OpenGL.raw.GL.VERSION.GL_1_2 import glTexImage3D
 from picogl.backend.gl.enums import GLNumeric
 from picogl.texture.gltexture import GLTexture
@@ -54,6 +62,25 @@ class CompressedTexImageParams:
     byte_array: CompressedTexData
 
 
+@contextmanager
+def tightly_packed_unpack() -> Iterator[None]:
+    """
+    Temporarily set ``GL_UNPACK_ALIGNMENT`` to 1 for a pixel upload.
+
+    Client-side pixel buffers from PIL / numpy are tightly packed, but OpenGL
+    defaults to 4-byte row alignment. Any texture whose row size is not a
+    multiple of 4 bytes (e.g. RGB at an odd width such as 513 px) would
+    otherwise be read with a per-row skew, producing sheared, colour-banded
+    texture. The previous alignment is restored afterwards.
+    """
+    previous = int(glGetIntegerv(GL_UNPACK_ALIGNMENT))
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+    try:
+        yield
+    finally:
+        glPixelStorei(GL_UNPACK_ALIGNMENT, previous)
+
+
 def _as_compressed_payload(data: CompressedTexData) -> bytes | np.ndarray:
     """Normalize compressed texel bytes for PyOpenGL's data converter."""
     if isinstance(data, np.ndarray):
@@ -69,35 +96,37 @@ def gl_teximage2d_from_params(
     params: TexImageParams, target: int = GLTexture.TEXTURE_2D
 ) -> None:
     """Issue ``glTexImage2D``."""
-    glTexImage2D(
-        target,
-        params.level,
-        params.internalformat,
-        params.width,
-        params.height,
-        params.border,
-        params.format,
-        params.num_type,
-        params.data,
-    )
+    with tightly_packed_unpack():
+        glTexImage2D(
+            target,
+            params.level,
+            params.internalformat,
+            params.width,
+            params.height,
+            params.border,
+            params.format,
+            params.num_type,
+            params.data,
+        )
 
 
 def gl_teximage3d_from_params(
     params: TexImage3DParams, target: int = GLTexture.TEXTURE_2D
 ) -> None:
     """Issue ``glTexImage3D``."""
-    glTexImage3D(
-        target,
-        params.level,
-        params.internalformat,
-        params.width,
-        params.height,
-        params.depth,
-        params.border,
-        params.format,
-        params.num_type,
-        params.data,
-    )
+    with tightly_packed_unpack():
+        glTexImage3D(
+            target,
+            params.level,
+            params.internalformat,
+            params.width,
+            params.height,
+            params.depth,
+            params.border,
+            params.format,
+            params.num_type,
+            params.data,
+        )
 
 
 def gl_compressed_tex_image_from_params(params: CompressedTexImageParams) -> None:
@@ -158,17 +187,18 @@ def gl_teximage2d(
     data: bytes | np.ndarray | None = None,
 ) -> None:
     """Issue ``glTexImage2D``."""
-    glTexImage2D(
-        target,
-        level,
-        internalformat,
-        width,
-        height,
-        border,
-        format,
-        num_type,
-        data,
-    )
+    with tightly_packed_unpack():
+        glTexImage2D(
+            target,
+            level,
+            internalformat,
+            width,
+            height,
+            border,
+            format,
+            num_type,
+            data,
+        )
 
 
 def gl_teximage3d(
@@ -186,15 +216,16 @@ def gl_teximage3d(
     data: bytes | np.ndarray | None = None,
 ) -> None:
     """Issue ``glTexImage3D``."""
-    glTexImage3D(
-        target,
-        level,
-        internalformat,
-        width,
-        height,
-        depth,
-        border,
-        format,
-        num_type,
-        data,
-    )
+    with tightly_packed_unpack():
+        glTexImage3D(
+            target,
+            level,
+            internalformat,
+            width,
+            height,
+            depth,
+            border,
+            format,
+            num_type,
+            data,
+        )

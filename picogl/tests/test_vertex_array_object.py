@@ -39,6 +39,7 @@ from OpenGL.raw.GL.VERSION.GL_1_5 import GL_STATIC_DRAW
 from picogl.backend.modern.core.vertex.array.draw_spec import DrawSpec
 from picogl.backend.modern.core.vertex.array.object import VertexArrayObject
 from picogl.backend.modern.core.vertex.base import VertexBuffer
+from picogl.backend.modern.core.vertex.buffer.object import ModernVBO
 from picogl.gpu.buffers.attributes import AttributeSpec, LayoutDescriptor
 from picogl.gpu.buffers.vertex.aliases import VertexBufferRole
 from picogl.gpu.buffers.vertex.vbo.vbo_class import VBOType
@@ -97,6 +98,7 @@ class TestVertexArrayObject(unittest.TestCase):
                 "is_valid_in_current_context",
                 return_value=True,
             ),
+            patch.object(VertexArrayObject, "validate_context"),
         ]
 
         # Start all patches
@@ -419,20 +421,26 @@ class TestVertexArrayObject(unittest.TestCase):
 
             # Add some mock VBOs
             mock_vbo1 = MagicMock()
+            mock_vbo1.handle = 11
             mock_vbo2 = MagicMock()
+            mock_vbo2.handle = 12
             vao.vbos = [mock_vbo1, mock_vbo2]
 
             # Add mock EBO
             mock_ebo = MagicMock()
+            mock_ebo.handle = 13
             vao.ebo = mock_ebo
 
             vao.delete_buffers()
 
             # Verify VBOs were deleted
             self.assertEqual(mock_delete.call_count, 3)  # 2 VBOs + 1 EBO
-            mock_delete.assert_any_call(mock_vbo1)
-            mock_delete.assert_any_call(mock_vbo2)
-            mock_delete.assert_any_call(mock_ebo)
+            mock_delete.assert_any_call(11)
+            mock_delete.assert_any_call(12)
+            mock_delete.assert_any_call(13)
+            self.assertIsNone(mock_vbo1.handle)
+            self.assertIsNone(mock_vbo2.handle)
+            self.assertIsNone(mock_ebo.handle)
 
             # Verify internal state was cleared
             self.assertEqual(len(vao.vbos), 0)
@@ -501,6 +509,43 @@ class TestVertexArrayObject(unittest.TestCase):
                 result
             )  # Should return None on error (as per the actual implementation)
             mock_log_error.assert_called_once()
+
+    def test_delete_buffers_deletes_vbo_and_ebo_handles(self):
+        vao = object.__new__(VertexArrayObject)
+        vbo = MagicMock()
+        vbo.handle = 101
+        ebo = MagicMock()
+        ebo.handle = 202
+        vao.vbos = [vbo]
+        vao.ebo = ebo
+        vao.attributes = [object()]
+        vao._vbos_by_attribute = {0: vbo}
+        vao.named_vbos = {"position": vbo}
+
+        with patch(
+            "picogl.backend.modern.core.vertex.array.object.gl_delete_buffers"
+        ) as delete_buffer:
+            vao.delete_buffers()
+
+        self.assertEqual(
+            [call.args[0] for call in delete_buffer.call_args_list], [101, 202]
+        )
+        self.assertIsNone(vbo.handle)
+        self.assertIsNone(ebo.handle)
+        self.assertEqual(vao.vbos, [])
+        self.assertIsNone(vao.ebo)
+
+    def test_modern_vbo_delete_passes_handle_to_cleanup_helper(self):
+        vbo = object.__new__(ModernVBO)
+        vbo.handle = 303
+
+        with patch(
+            "picogl.backend.modern.core.vertex.buffer.object.gl_delete_buffers"
+        ) as delete_buffer:
+            vbo.delete()
+
+        delete_buffer.assert_called_once_with(303)
+        self.assertIsNone(vbo.handle)
 
 
 if __name__ == "__main__":

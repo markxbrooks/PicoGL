@@ -28,7 +28,7 @@ class ModernVBO(VertexBuffer):
 
     def delete(self):
         if self.handle:
-            gl_delete_buffers(1, [self.handle])
+            gl_delete_buffers(self.handle)
             self.handle = None
 
     def update(self, data: np.ndarray, *, dtype=np.float32) -> None:

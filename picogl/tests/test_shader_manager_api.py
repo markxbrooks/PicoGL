@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib
+import warnings
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -11,6 +13,19 @@ from picogl.backend.modern.core.uniform.mvp import upload_mvp_uniforms
 from picogl.shaders.manager import ShaderManager
 from picogl.shaders.type import ShaderType
 from picogl.shaders.uniform_names import LegacyShaderUniformName, ShaderUniformName
+
+
+def test_legacy_shader_loader_emits_migration_warning() -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", DeprecationWarning)
+        module = importlib.reload(importlib.import_module("picogl.shaders.loader"))
+
+    assert module.ShaderLoader is ShaderManager
+    assert any(
+        issubclass(warning.category, DeprecationWarning)
+        and "ShaderManager" in str(warning.message)
+        for warning in caught
+    )
 
 
 def test_upload_mvp_uniforms_tries_modern_then_legacy() -> None:

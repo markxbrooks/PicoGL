@@ -6,9 +6,11 @@ compiling and linking shaders, and setting uniform values.
 """
 
 from pathlib import Path
+import threading
 from typing import Union
 
 import numpy as np
+from OpenGL.GL import GL_CURRENT_PROGRAM, glDeleteProgram, glGetIntegerv
 from OpenGL.raw.GL.VERSION.GL_2_0 import GL_LINK_STATUS
 from picogl.backend.gl.api.shader import (
     GLShader,
@@ -21,14 +23,17 @@ from picogl.backend.gl.api.shader.getter import gl_get_program_iv
 from picogl.backend.modern.core.shader.compile import compile_shader
 from picogl.backend.modern.core.shader.context import (
     clear_gl_errors,
+    current_qt_context,
     gl_context_available,
     program_is_valid,
+    qt_context_identity,
     require_gl_context,
 )
 from picogl.backend.modern.core.shader.files import ShaderFiles
 from picogl.backend.modern.core.shader.helpers import log_gl_error, read_shader_source
 from picogl.backend.modern.core.uniform.location_value import set_uniform_location_value
 from picogl.boolean import GLBoolean
+from picogl.errors import GLContextError, GLResourceError
 from picogl.shaders.uniform import get_uniform_location
 from pyglm import glm
 
@@ -99,13 +104,18 @@ class ShaderCompiler:
         :param fragment_source: GLSL fragment shader source
         :return: Linked OpenGL program id
         """
+        require_gl_context("ShaderCompiler.init_shader")
         program = ShaderCompiler.create_shader_program()
         log.parameter("self.program", program, silent=True)
         log.parameter("vertex_source", vertex_source, silent=True)
         log.parameter("fragment_source", fragment_source, silent=True)
-        compile_shader(program, GLShader.VERTEX_SHADER, vertex_source)
-        compile_shader(program, GLShader.FRAGMENT_SHADER, fragment_source)
-        return ShaderCompiler.link_shader_program(program)
+        try:
+            compile_shader(program, GLShader.VERTEX_SHADER, vertex_source)
+            compile_shader(program, GLShader.FRAGMENT_SHADER, fragment_source)
+            return ShaderCompiler.link_shader_program(program)
+        except Exception:
+            glDeleteProgram(program)
+            raise
 
     @staticmethod
     def create_shader_program() -> int:
@@ -126,7 +136,7 @@ class ShaderCompiler:
         gl_link_program(program)
         if GLBoolean.TRUE != gl_get_program_iv(program=program, pname=GL_LINK_STATUS):
             err = gl_get_program_info_log(program)
-            raise RuntimeError(f"Shader link failed: {err}")
+            raise GLResourceError(f"Shader program {program} link failed: {err}")
         log_gl_error()
         return program
 
@@ -143,6 +153,9 @@ class ShaderProgram:
     ):
         """constructor"""
         self.shader_name = shader_name
+        self._creation_thread_id = threading.get_ident()
+        self._creation_context = current_qt_context()
+        self._creation_context_identity = qt_context_identity(self._creation_context)
         self.vertex_source_file = vertex_source_file
         self.fragment_source_file = fragment_source_file
         self.base_dir = glsl_dir
@@ -204,6 +217,7 @@ class ShaderProgram:
 
         Set a uniform variable in a shader program
         """
+        self._validate_thread()
         if not self.program:
             raise RuntimeError(f"program not set")
         location = self.get_location_for_uniform_name(uniform_name)
@@ -274,27 +288,14 @@ class ShaderProgram:
         """
         self.init_shader(vertex_source, fragment_source)
 
-    def init_shader(self, vertex_source: str, fragment_source: str):
-        """
-        init_shader
-
-        :param vertex_source: list of paths to vertex shaders
-        :param fragment_source: list of paths to fragment shaders
-        :return: None
-
-        Create, compile, and link shaders into a program.
-        """
-        self.create_shader_program()
-        log.parameter("self.program", self.program, silent=True)
-        log.parameter("vertex_source", vertex_source, silent=True)
-        log.parameter("fragment_source", fragment_source, silent=True)
-        self.vertex_shader = compile_shader(
-            self.program, GLShader.VERTEX_SHADER, vertex_source
-        )
-        self.fragment_shader = compile_shader(
-            self.program, GLShader.FRAGMENT_SHADER, fragment_source
-        )
-        self.link_shader_program()
+    def init_shader(self, vertex_source: str, fragment_source: str) -> None:
+        """Create, compile, and link shaders into the owned program."""
+        self._validate_thread()
+        program = ShaderCompiler.init_shader(vertex_source, fragment_source)
+        if self._creation_context is None:
+            self._creation_context = current_qt_context()
+            self._creation_context_identity = qt_context_identity(self._creation_context)
+        self.program = program
 
     def create_shader_program(self):
         """
@@ -314,10 +315,11 @@ class ShaderProgram:
             program=self.program, pname=GL_LINK_STATUS
         ):
             err = gl_get_program_info_log(self.program)
-            raise RuntimeError(f"Shader link failed: {err}")
+            raise GLResourceError(f"Shader program {self.program} link failed: {err}")
         log_gl_error()
 
     def uniform(self, name: str, value):
+        self._validate_thread()
         if name in self._uniform_state:
             if np.array_equal(self._uniform_state[name], value):
                 return self  # skip redundant upload
@@ -337,11 +339,13 @@ class ShaderProgram:
 
     def set_mvp(self, mvp_matrix: np.ndarray | glm.mat4) -> None:
         """Upload MVP to ``mvp`` and/or ``mvp_matrix`` when present on this program."""
+        self._validate_thread()
         from picogl.backend.modern.core.uniform.mvp import shader_uniform_set_mvp
 
         shader_uniform_set_mvp(shader_program=self.program, mvp_matrix=mvp_matrix)
 
     def get_uniform_location(self, uniform_name: str) -> int:
+        self._validate_thread()
         if uniform_name in self.uniforms:
             return self.uniforms[uniform_name]
 
@@ -354,6 +358,7 @@ class ShaderProgram:
 
     def begin(self):
         """begin"""
+        self._validate_thread()
         gl_use_program(self.program)
         log_gl_error()
 
@@ -361,8 +366,25 @@ class ShaderProgram:
         """end"""
         gl_use_program(0)
 
-    def bind(self):
+    def _validate_thread(self) -> None:
+        """Require shader program operations on the creating thread/context."""
+        if threading.get_ident() != self._creation_thread_id:
+            raise GLContextError("Shader program used from a different thread")
+        require_gl_context("ShaderProgram operation")
+        current_context = current_qt_context()
+        if self._creation_context is None and current_context is not None:
+            self._creation_context = current_context
+            self._creation_context_identity = qt_context_identity(current_context)
+        elif self._creation_context is not None:
+            current_identity = qt_context_identity(current_context)
+            if current_identity != self._creation_context_identity:
+                raise GLContextError(
+                    "Shader program used from a different OpenGL context"
+                )
+
+    def bind(self) -> None:
         """Bind this program for uniform uploads and draws."""
+        self._validate_thread()
         require_gl_context("ShaderProgram.bind")
         if self.program is None:
             raise RuntimeError(f"ShaderProgram {self.shader_name!r} has no GL program")
@@ -375,14 +397,27 @@ class ShaderProgram:
         gl_use_program(self.program)
         log_gl_error()
 
-    def unbind(self):
+    def unbind(self) -> None:
+        self._validate_thread()
         if not gl_context_available():
             return
         clear_gl_errors()
         gl_use_program(0)
 
-    def release(self):
+    def release(self) -> None:
+        self._validate_thread()
         gl_use_program(0)
 
-    def delete(self):
-        self.release()
+    def delete(self) -> None:
+        """Delete the owned GL program; repeated calls are safe."""
+        program = self._program
+        if program is None:
+            return
+        self._validate_thread()
+        require_gl_context("ShaderProgram.delete")
+        if int(glGetIntegerv(GL_CURRENT_PROGRAM)) == int(program):
+            gl_use_program(0)
+        glDeleteProgram(program)
+        self._program = None
+        self.uniforms.clear()
+        self._uniform_state.clear()

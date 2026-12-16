@@ -47,7 +47,7 @@ MOVE_MAP = {
 "backend/modern/core/vertex/base.py": "backend/modern/vertex/base.py",
 "backend/modern/core/vertex/buffer/object.py": "backend/modern/vertex/vbo.py",
 "backend/modern/core/vertex/buffer/element.py": "backend/modern/vertex/ebo.py",
-"backend/modern/core/vertex/array/helpers.py": "backend/modern/vertex/helpers.py",
+"backend/modern/core/vertex/array/helper.py": "backend/modern/vertex/helper.py",
 
 # --- BUFFERS → GPU ---
 "buffers/attributes.py": "gpu/buffers/layout.py",

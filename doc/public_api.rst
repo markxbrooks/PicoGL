@@ -2,8 +2,11 @@ Public API
 ==========
 
 PicoGL exposes a small, stable import surface. Prefer these paths in
-application code. Deep ``picogl.backend.*`` modules are implementation
-details and may change without notice.
+application code. Deep ``picogl.backend.*`` and ``picogl.gpu.buffers.*`` modules are
+implementation details and may change without notice. The stable API is limited
+to the root exports and the ``picogl.modern``, ``picogl.legacy``, and
+``picogl.ui`` modules listed below. Examples that import deeper modules use the
+advanced API and should be treated as version-specific.
 
 Canonical root imports
 ----------------------
@@ -70,3 +73,16 @@ Raw OpenGL
 Direct ``OpenGL`` / ``PyOpenGL`` imports remain available as an advanced
 escape hatch. Prefer PicoGL types for resources you want PicoGL to own.
 See :doc:`opengl_vs_picogl`.
+
+Deprecation policy
+------------------
+
+Deprecated public methods and facades emit ``DeprecationWarning`` and name
+their replacement. They remain available for the current 0.x release line;
+removal requires a documented migration path and a release note. Warnings are
+covered by regression tests so call sites can migrate before removal.
+
+Current deprecated entry points include ``MeshData.bind`` / ``draw`` /
+``draw_legacy``, ``ShaderRegistry``, and ``picogl.shaders.loader``. New code
+should use ``GPUMesh`` / ``ModernBinding`` or ``LegacyBinding`` and
+``ShaderManager``.

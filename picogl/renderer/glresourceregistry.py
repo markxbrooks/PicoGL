@@ -18,6 +18,7 @@ from weakref import WeakKeyDictionary
 
 import numpy as np
 from picogl.shaders import ShaderType
+from picogl.errors import GLContextError
 
 from decologr import Decologr as log
 
@@ -33,7 +34,7 @@ def _current_qt_context():
 
     Does not import PySide6 itself — GLUT paths must stay Qt-free.
     """
-    qtgui = sys.modules.get("PySide6.QtGui")
+    qtgui = sys.modules.get("PySide6.QtGui") or sys.modules.get("PyQt6.QtGui")
     if qtgui is None:
         return None
     qctx = getattr(qtgui, "QOpenGLContext", None)
@@ -50,6 +51,9 @@ class GLResourceRegistry:
 
     def __init__(self):
         self._creation_context = _current_qt_context()
+        from picogl.backend.modern.core.shader.context import qt_context_identity
+
+        self._creation_context_identity = qt_context_identity(self._creation_context)
         log.message(
             f"gl context :{id(self._creation_context)}", scope="GLResourceRegistry"
         )
@@ -88,6 +92,7 @@ class GLResourceRegistry:
         glsl_dir: str | Path | None = None,
     ) -> None:
         """Compile and store a vertex/fragment shader program on this registry."""
+        self.validate_context()
         from picogl.backend.modern.core.shader.program import ShaderProgram
 
         self.shader = ShaderProgram(
@@ -121,12 +126,14 @@ class GLResourceRegistry:
         return self._contexts[ctx]
 
     def register(self, ctx, resource_type: str, resource):
+        self.validate_context()
         if ctx is None:
             return
         bucket = self._get_bucket(ctx)
         bucket[resource_type].add(resource)
 
     def unregister(self, ctx, resource_type: str, resource):
+        self.validate_context()
         if ctx is None:
             return
         bucket = self._get_bucket(ctx)
@@ -137,19 +144,59 @@ class GLResourceRegistry:
             return None
         return self._contexts.get(ctx, None)
 
-    def validate_context(self):
-        # No Qt loaded, or registry created under GLUT: nothing to check.
-        if "PySide6.QtGui" not in sys.modules:
+    def validate_context(self) -> None:
+        """Require access from the registry's creating thread and GL context."""
+        if threading.get_ident() != self._creation_thread_id:
+            raise GLContextError("OpenGL registry used from a different thread")
+        if "PySide6.QtGui" not in sys.modules and "PyQt6.QtGui" not in sys.modules:
+            from picogl.backend.modern.core.shader.context import gl_context_available
+
+            if not gl_context_available():
+                raise GLContextError("No current OpenGL context")
             return
+
         ctx = _current_qt_context()
-        if self._creation_context is None:
-            return
-
         if ctx is None:
-            raise RuntimeError("No current OpenGL context")
+            raise GLContextError("No current OpenGL context")
+        from picogl.backend.modern.core.shader.context import qt_context_identity
 
-        if ctx != self._creation_context:
-            raise RuntimeError("VAO used in a different OpenGL context")
+        if self._creation_context is None:
+            # Registries are often constructed with the window, before Qt makes
+            # its context current for the first time. Claim it on first use.
+            self._creation_context = ctx
+            self._creation_context_identity = qt_context_identity(ctx)
+            return
+        current_identity = qt_context_identity(ctx)
+        if (
+            self._creation_context_identity is None
+            or current_identity != self._creation_context_identity
+        ):
+            raise GLContextError("OpenGL registry used from a different context")
+
+    def adopt_current_context(self) -> None:
+        """Forget resources from a lost context and claim the current one.
+
+        Qt recreates a widget's context (for example when it is first shown
+        or reparented) and calls ``initializeGL`` again. Resources made in the
+        old context died with it, so they are dropped without GL calls:
+        deleting them from the new context could free unrelated objects that
+        share their ids.
+
+        :raises GLContextError: When called from another thread
+        """
+        if threading.get_ident() != self._creation_thread_id:
+            raise GLContextError("OpenGL registry used from a different thread")
+        from picogl.backend.modern.core.shader.context import qt_context_identity
+
+        self._cache.clear()
+        self.vaos.clear()
+        self.current_vao = None
+        self.shader = None
+        self.textures.clear()
+        self.active_texture = None
+        self.texture_id = None
+        self._creation_context = _current_qt_context()
+        self._creation_context_identity = qt_context_identity(self._creation_context)
 
     def get_context_key(self, ctx):
         if ctx is None:
@@ -158,6 +205,7 @@ class GLResourceRegistry:
 
     def get_or_create(self, key: object, factory: Callable[[], T]) -> T:
         """Return a cached GL resource, creating it with *factory* if needed."""
+        self.validate_context()
         if key not in self._cache:
             self._cache[key] = factory()
         return self._cache[key]

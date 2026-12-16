@@ -8,8 +8,10 @@ import numpy as np
 import pytest
 
 from picogl.backend.geometry.mesh import GPUMesh
+from picogl.errors import GLContextError
 from picogl.renderer.glmesh import GLMesh
 from picogl.renderer.meshdata import MeshData
+from picogl.backend.modern.core.shader.program import ShaderProgram
 
 
 def test_gpumesh_close_aliases_delete() -> None:
@@ -68,3 +70,35 @@ def test_meshdata_draw_emits_deprecation(recwarn: pytest.WarningsRecorder) -> No
     with patch("picogl.renderer.meshdata.execute_draw_spec"):
         mesh.draw()
     assert any(issubclass(w.category, DeprecationWarning) for w in recwarn)
+
+
+def test_glmesh_delete_retains_resource_when_context_is_invalid() -> None:
+    gl_mesh = GLMesh(vertices=np.zeros((3, 3), dtype=np.float32))
+    vao = MagicMock()
+    vao.is_valid_in_current_context.return_value = False
+    gl_mesh.vao = vao
+    gl_mesh.index_count = 3
+
+    with pytest.raises(GLContextError, match="owning context"):
+        gl_mesh.delete()
+
+    assert gl_mesh.vao is vao
+    assert gl_mesh.index_count == 3
+    vao.delete.assert_not_called()
+
+
+def test_shader_program_delete_frees_program_once() -> None:
+    program = ShaderProgram(shader_name="owned")
+    with patch("picogl.backend.modern.core.shader.program.log_gl_error"):
+        program.program = 42
+
+    with (
+        patch("picogl.backend.modern.core.shader.program.require_gl_context"),
+        patch("picogl.backend.modern.core.shader.program.glGetIntegerv", return_value=0),
+        patch("picogl.backend.modern.core.shader.program.glDeleteProgram") as delete,
+    ):
+        program.delete()
+        program.delete()
+
+    delete.assert_called_once_with(42)
+    assert program.program is None
