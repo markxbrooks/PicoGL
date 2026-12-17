@@ -79,13 +79,16 @@ def _progress_iter(
             from tqdm import tqdm
         except ImportError:
             return pairs
+    # ``monitor_interval`` is a class attribute, not a constructor argument:
+    # passed as an argument, tqdm raises TqdmKeyError and shader set-up fails.
+    # Zero stops tqdm from starting its monitor thread.
+    tqdm.monitor_interval = 0
     return tqdm(
         pairs,
         desc=desc,
         total=total,
         unit="shader",
         leave=False,
-        monitor_interval=0,
     )
 
 
