@@ -17,6 +17,8 @@ from OpenGL.GL import (
     glPolygonMode,
 )
 from OpenGL.raw.GL.VERSION.GL_1_1 import glPolygonOffset
+
+from picogl.backend.gl.api.line import supported_line_width_range
 from picogl.backend.gl.driver.applicable_state import ApplicableState
 from picogl.backend.gl.state.fill import GLFace, GLFillMode
 from picogl.backend.state import gl_value
@@ -69,7 +71,16 @@ class GLRasterDriver(ApplicableState):
         self._current: Optional["RasterState"] = None
 
     def set_line_width(self, width: float) -> None:
-        width = float(width)
+        """Set the rasterized line width, clamped to what this context draws.
+
+        A Core profile rasterizes width 1.0 alone and rejects anything else
+        with ``GL_INVALID_VALUE``, so the request is clamped first.
+
+        :param width: The requested width
+        :return: None
+        """
+        low, high = supported_line_width_range()
+        width = max(low, min(high, float(width)))
         if self._line_width == width:
             return
         glLineWidth(width)

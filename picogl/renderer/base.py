@@ -16,8 +16,8 @@ from OpenGL.raw.GL.VERSION.GL_1_0 import (
     GL_DEPTH_TEST,
     GL_LINE_SMOOTH,
     glFlush,
-    glLineWidth,
 )
+from picogl.backend.gl.api.line import gl_line_width
 from picogl.backend.gl.api.enable import gl_disable, gl_enable
 from picogl.renderer.abstract import AbstractRenderer
 
@@ -38,7 +38,7 @@ class RendererBase(AbstractRenderer):
 
     def _set_gl_state(self):
         """Set the line width and disable depth test."""
-        glLineWidth(self.line_width)
+        gl_line_width(self.line_width)
         gl_disable(GL_DEPTH_TEST)
         gl_enable(GL_LINE_SMOOTH)
 
