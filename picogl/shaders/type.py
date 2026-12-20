@@ -15,6 +15,7 @@ class ShaderType(str, Enum):
     RIBBONS = "ribbons"
     SURFACE_WITH_LIGHTING = "surface_with_lighting"
     SURFACE_BASIC = "surface_basic"
+    TEXT = "text"
     TEXTURES = "texture"
 
     def __str__(self):

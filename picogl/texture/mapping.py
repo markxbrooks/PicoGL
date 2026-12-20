@@ -20,10 +20,12 @@ Example Usage:
 """
 
 from OpenGL.raw.GL.VERSION.GL_1_0 import GL_LINEAR, GL_RGB
+from OpenGL.raw.GL.VERSION.GL_1_1 import GL_RGBA
 from OpenGL.raw.GL.VERSION.GL_1_2 import GL_CLAMP_TO_EDGE
 
 FORMAT_MAP = {
     "rgb": GL_RGB,
+    "rgba": GL_RGBA,
 }
 
 FILTER_MAP = {
