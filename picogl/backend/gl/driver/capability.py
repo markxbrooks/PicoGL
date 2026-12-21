@@ -22,7 +22,15 @@ class GLCapabilityDriver:
 
     @staticmethod
     def enable(cap):
-        gl_enable(gl_value(cap))
+        value = gl_value(cap)
+        # #region agent log
+        if str(cap).endswith("LIGHTING") or str(value).endswith("LIGHTING") or int(value) == 2896:
+            import json, time
+            open("/Users/brooks/projects/ElMo/.cursor/debug-677e52.log", "a").write(
+                json.dumps({"sessionId": "677e52", "hypothesisId": "D", "location": "picogl/backend/gl/driver/capability.py:enable", "message": "glEnable capability", "data": {"cap": str(cap), "gl_value": int(value)}, "timestamp": int(time.time() * 1000)}) + "\n"
+            )
+        # #endregion
+        gl_enable(value)
 
     @staticmethod
     def disable(cap):

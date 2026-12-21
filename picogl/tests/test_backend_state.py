@@ -276,6 +276,19 @@ class TestRenderStateApplier(unittest.TestCase):
             backend.calls,
         )
 
+    def test_modern_binding_skips_fixed_function_lighting(self):
+        """Core-profile backends must not glEnable(GL_LIGHTING)."""
+        from picogl.backend.geometry.factory import ModernBinding
+
+        backend = RecordingBackend()
+        backend.binding = ModernBinding()
+        applier = RenderStateApplier(backend)
+        applier.apply(RenderState(lighting=True))
+        self.assertNotIn(
+            ("enabled", GLFixedFunctionCapability.LIGHTING, True),
+            backend.calls,
+        )
+
     def test_depth_state_applies_depth_not_blend(self):
         backend = RecordingBackend()
         depth = DepthState(test=False, write=False)
