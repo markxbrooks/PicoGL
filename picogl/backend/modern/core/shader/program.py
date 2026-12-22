@@ -141,6 +141,12 @@ class ShaderCompiler:
         return program
 
 
+#: ``(program, name)`` pairs already reported by
+#: :meth:`ShaderProgram._warn_if_block_member`, so a per-frame write
+#: reports once rather than every frame.
+_BLOCK_MEMBER_WARNED: set[tuple[int, str]] = set()
+
+
 class ShaderProgram:
     """OpenGL Shader program manager for vertex and fragment shaders."""
 
@@ -327,11 +333,42 @@ class ShaderProgram:
         loc = self.get_uniform_location(name)
 
         if loc == -1:
+            self._warn_if_block_member(name)
             return self
 
         set_uniform_location_value(loc, value)
         self._uniform_state[name] = value
         return self
+
+    def _warn_if_block_member(self, name: str) -> None:
+        """Report a uniform write that cannot land, once per program and name.
+
+        A location of ``-1`` is ordinary when the program simply has no such
+        uniform, and callers set uniforms optimistically across shaders. It
+        means something else when the uniform exists inside a uniform block:
+        the write is silently discarded and only the block's buffer can
+        change the value. Moving a uniform into a block turns every existing
+        ``glUniform*`` call on it into a no-op with no GL error, so that case
+        is logged rather than passed over.
+
+        :param name: The uniform that resolved to no location
+        :return: None
+        """
+        key = (int(self.program), name)
+        if key in _BLOCK_MEMBER_WARNED:
+            return
+        _BLOCK_MEMBER_WARNED.add(key)
+        try:
+            from picogl.backend.gl.api.shader.ubo import gl_uniform_is_block_member
+
+            if not gl_uniform_is_block_member(self.program, name):
+                return
+        except Exception:
+            return
+        log.warning(
+            f"Uniform {name!r} on program {self.program} lives in a uniform "
+            "block; this write is discarded. Set it through the block's buffer."
+        )
 
     def set_uniform(self, name: str, value) -> "ShaderProgram":
         """Upload a uniform on this program (alias for :meth:`uniform`)."""

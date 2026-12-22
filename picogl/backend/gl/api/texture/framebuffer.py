@@ -26,9 +26,9 @@ def gl_framebuffer_texture_2d(
 ) -> None:
     """gl framebuffer texture 2d"""
     glFramebufferTexture2D(
-        target=target,
-        attachment=attachment,
-        textarget=textarget,
-        texture=texture,
-        level=level,
+        int(target),
+        int(attachment),
+        int(textarget),
+        int(texture),
+        int(level),
     )
