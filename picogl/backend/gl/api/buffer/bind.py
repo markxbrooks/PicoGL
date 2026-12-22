@@ -11,6 +11,7 @@ Functions:
 """
 
 from OpenGL.raw.GL.VERSION.GL_1_5 import glBindBuffer
+from OpenGL.raw.GL.VERSION.GL_3_1 import glBindBufferBase
 
 
 def gl_bind_buffer(target: int, vbo_id: int | None):
@@ -30,3 +31,14 @@ def gl_bind_buffer(target: int, vbo_id: int | None):
         target will be unbound, and no buffer will be associated with it.
     """
     glBindBuffer(target, vbo_id)
+
+
+def gl_bind_buffer_base(target: int, index: int, buffer: int) -> None:
+    """Bind *buffer* to indexed target *index* (UBO / SSBO).
+
+    :param target: ``GLBufferTarget.UNIFORM`` or ``SHADER_STORAGE``
+    :param index: Binding point
+    :param buffer: Buffer object name
+    :return: None
+    """
+    glBindBufferBase(int(target), int(index), int(buffer))

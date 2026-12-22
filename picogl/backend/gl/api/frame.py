@@ -4,7 +4,7 @@ Prepare viewport
 
 from typing import Sequence
 
-from OpenGL.GL import glGenFramebuffers
+from OpenGL.GL import GLfloat, glGenFramebuffers
 from OpenGL.raw.GL.VERSION.GL_1_0 import (
     GL_COLOR,
     GL_UNSIGNED_INT,
@@ -12,11 +12,12 @@ from OpenGL.raw.GL.VERSION.GL_1_0 import (
     glReadPixels,
 )
 from OpenGL.raw.GL.VERSION.GL_1_1 import GLenum, GLuint
-from OpenGL.raw.GL.VERSION.GL_3_0 import GL_RGBA_INTEGER
 from OpenGL.raw.GL.VERSION.GL_2_0 import glDrawBuffers
 from OpenGL.raw.GL.VERSION.GL_3_0 import (
+    GL_RGBA_INTEGER,
     glBindFramebuffer,
     glCheckFramebufferStatus,
+    glClearBufferfv,
     glClearBufferuiv,
 )
 from picogl.backend.gl.api.dpr import get_dpr
@@ -63,6 +64,41 @@ def gl_gen_framebuffers(param):
     return glGenFramebuffers(param)
 
 
+def gl_clear_buffer_uiv(
+    buffer: int, draw_buffer: int, value: tuple[int, int, int, int]
+) -> None:
+    """Clear one unsigned-integer buffer of the bound framebuffer.
+
+    Positional raw-GL call: ctypes entry points reject keyword arguments.
+
+    :param buffer: ``GL_COLOR``, ``GL_DEPTH``, or ``GL_STENCIL``
+    :param draw_buffer: Colour attachment index, or ``0`` for depth/stencil
+    :param value: Four unsigned integers written into every texel
+    :return: None
+    """
+    glClearBufferuiv(
+        int(buffer), int(draw_buffer), (GLuint * 4)(*(int(v) for v in value))
+    )
+
+
+def gl_clear_buffer_fv(
+    buffer: int, draw_buffer: int, value: tuple[float, ...]
+) -> None:
+    """Clear one float buffer of the bound framebuffer.
+
+    :param buffer: ``GL_COLOR``, ``GL_DEPTH``, or ``GL_STENCIL``
+    :param draw_buffer: Colour attachment index, or ``0`` for depth/stencil
+    :param value: Floats written into the attachment (one for depth, four for colour)
+    :return: None
+    """
+    count = len(value)
+    glClearBufferfv(
+        int(buffer),
+        int(draw_buffer),
+        (GLfloat * count)(*(float(v) for v in value)),
+    )
+
+
 def gl_clear_color_buffer_uiv(draw_buffer: int, value: tuple[int, int, int, int]) -> None:
     """Clear one unsigned-integer colour attachment of the bound framebuffer.
 
@@ -73,7 +109,7 @@ def gl_clear_color_buffer_uiv(draw_buffer: int, value: tuple[int, int, int, int]
     :param value: Four unsigned integers to write into every texel
     :return: None
     """
-    glClearBufferuiv(GL_COLOR, int(draw_buffer), (GLuint * 4)(*(int(v) for v in value)))
+    gl_clear_buffer_uiv(GL_COLOR, int(draw_buffer), value)
 
 
 def gl_read_color_attachment_uiv(

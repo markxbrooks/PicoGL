@@ -52,7 +52,7 @@ class GLFramebuffer(Initializable):
         self._do_initialize()
 
     def _do_initialize(self):
-        self.handle = gl_gen_framebuffers(1)
+        self.handle = int(gl_gen_framebuffers(1))
 
     def bind(self):
         self.ensure_initialized()
@@ -60,7 +60,7 @@ class GLFramebuffer(Initializable):
         self._bind_frame_buffer_handle(handle)
 
     def _bind_frame_buffer_handle(self, handle):
-        gl_bind_framebuffer(GLFrameBufferTarget.FRAMEBUFFER, handle)
+        gl_bind_framebuffer(int(handle), GLFrameBufferTarget.FRAMEBUFFER)
 
     def unbind(self):
         """
@@ -169,10 +169,25 @@ class GLFramebuffer(Initializable):
             Any exception that might be triggered by the `glFramebufferTexture2D`
             function or improper argument usage.
         """
+        self.attach_texture_handle(attachment, tex.handle)
+
+    def attach_texture_handle(
+        self,
+        attachment: int,
+        texture: int,
+        textarget: GLTexture = GLTexture.TEXTURE_2D,
+    ) -> None:
+        """Attach a raw texture name to *attachment* of the bound framebuffer.
+
+        :param attachment: Colour / depth / depth-stencil attachment point
+        :param texture: GL texture handle
+        :param textarget: Texture target, typically ``TEXTURE_2D``
+        :return: None
+        """
         gl_framebuffer_texture_2d(
-            target=GLFrameBufferTarget.FRAMEBUFFER,
-            attachment=attachment,
-            textarget=GLTexture.TEXTURE_2D,
-            texture=tex.handle,
-            level=0,
+            GLFrameBufferTarget.FRAMEBUFFER,
+            attachment,
+            textarget,
+            texture,
+            0,
         )
