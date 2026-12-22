@@ -38,6 +38,27 @@ def gl_uniform_block_binding(program: int, block_index: int, binding: int) -> No
     glUniformBlockBinding(int(program), int(block_index), int(binding))
 
 
+def gl_bind_uniform_block(program: int, name: str, binding: int) -> bool:
+    """Point *program*'s ``name`` block at indexed binding *binding*.
+
+    Looking the index up and assigning it are always done together, and the
+    absent case has to be distinguished from the bound one: a program that
+    does not declare the block reads its members as zeros, silently, since a
+    uniform inside a block has no location for ``glUniform*`` to write to.
+    Returning a bool lets the caller treat that as the error it is.
+
+    :param program: Linked program object
+    :param name: Block name as declared in GLSL
+    :param binding: Binding point (``0`` for the view block)
+    :return: ``True`` when *program* declares the block and it was bound
+    """
+    index = gl_get_uniform_block_index(program, name)
+    if index < 0 or index == INVALID_UNIFORM_BLOCK:
+        return False
+    gl_uniform_block_binding(program, index, binding)
+    return True
+
+
 def gl_uniform_is_block_member(program: int, name: str) -> bool:
     """Whether *name* is a uniform of *program* that lives in a uniform block.
 
