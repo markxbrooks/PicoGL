@@ -480,24 +480,15 @@ class RenderStateApplier:
             )
 
         # Core-profile contexts reject GL_LIGHTING; modern draws use shader lighting.
-        if state.lighting and (prev is None or not prev.lighting):
-            # #region agent log
-            import json, time
-            open("/Users/brooks/projects/ElMo/.cursor/debug-677e52.log", "a").write(
-                json.dumps({"sessionId": "677e52", "hypothesisId": "C", "location": "picogl/backend/state.py:RenderStateApplier.apply", "message": "about to glEnable LIGHTING", "data": {"state_lighting": bool(state.lighting), "prev_lighting": None if prev is None else bool(prev.lighting)}, "timestamp": int(time.time() * 1000)}) + "\n"
+        if (
+            state.lighting
+            and (prev is None or not prev.lighting)
+            and not _backend_uses_core_profile(self.backend)
+        ):
+            self.backend.capabilities.set_enabled(
+                GLFixedFunctionCapability.LIGHTING,
+                True,
             )
-            # #endregion
-            if _backend_uses_core_profile(self.backend):
-                # #region agent log
-                open("/Users/brooks/projects/ElMo/.cursor/debug-677e52.log", "a").write(
-                    json.dumps({"sessionId": "677e52", "hypothesisId": "C", "runId": "post-fix", "location": "picogl/backend/state.py:RenderStateApplier.apply", "message": "skipped GL_LIGHTING on core/modern binding", "data": {"binding": type(getattr(self.backend, "binding", None)).__name__}, "timestamp": int(time.time() * 1000)}) + "\n"
-                )
-                # #endregion
-            else:
-                self.backend.capabilities.set_enabled(
-                    GLFixedFunctionCapability.LIGHTING,
-                    True,
-                )
 
         if state.program_point_size and (prev is None or not prev.program_point_size):
 
