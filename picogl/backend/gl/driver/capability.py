@@ -12,6 +12,8 @@ Classes:
 """
 
 from OpenGL.raw.GL.VERSION.GL_1_3 import GL_MULTISAMPLE
+
+from picogl.backend.gl.api.capabilities import GLCapabilities
 from picogl.backend.gl.api.enable import gl_disable, gl_enable, gl_is_enabled
 from picogl.backend.gl.api.get_integerv import gl_get_integerv
 from picogl.backend.state import gl_value
@@ -21,23 +23,23 @@ class GLCapabilityDriver:
     """OpenGL capability toggles and queries."""
 
     @staticmethod
-    def enable(cap):
+    def enable(cap: GLCapabilities) -> None:
         value = gl_value(cap)
         gl_enable(value)
 
     @staticmethod
-    def disable(cap):
+    def disable(cap: GLCapabilities) -> None:
         gl_disable(gl_value(cap))
 
-    def set_enabled(self, cap, enabled: bool):
+    def set_enabled(self, cap: GLCapabilities, enabled: bool) -> None:
         self.enable(cap) if enabled else self.disable(cap)
 
     @staticmethod
-    def is_enabled(cap) -> bool:
+    def is_enabled(cap: GLCapabilities) -> bool:
         return bool(gl_is_enabled(gl_value(cap)))
 
     @staticmethod
-    def get_integerv(val: int):
+    def get_integerv(val: int) -> int:
         result = gl_get_integerv(gl_value(val))
         if hasattr(result, "__len__") and len(result) == 1:
             return int(result[0])
