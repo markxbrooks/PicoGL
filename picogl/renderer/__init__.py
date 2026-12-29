@@ -7,12 +7,14 @@ Exports are loaded lazily so lightweight modules such as
 __all__ = [
     "Bindable",
     "GLMesh",
+    "GLMeshLike",
     "GLResourceRegistry",
     "Initializable",
     "MeshArrays",
     "MeshBuilder",
     "MeshData",
     "MeshPart",
+    "MeshRenderer",
     "PNCPart",
     "RendererBase",
     "mesh_part_from_pnc",
@@ -53,6 +55,14 @@ def __getattr__(name):
         from .mesh_builder import solid_color_mesh_part
 
         return solid_color_mesh_part
+    if name == "MeshRenderer":
+        from .mesh_renderer import MeshRenderer
+
+        return MeshRenderer
+    if name == "GLMeshLike":
+        from .mesh_renderer import GLMeshLike
+
+        return GLMeshLike
     if name == "MeshData":
         from .meshdata import MeshData
 
