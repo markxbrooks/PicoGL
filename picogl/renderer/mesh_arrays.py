@@ -20,12 +20,17 @@ class MeshArrays:
     / :class:`~picogl.renderer.molecular.bonds.BondsMesh` attach it later.
     Primitive mode is not stored here; :meth:`as_meshdata` supplies
     :class:`~picogl.renderer.draw_spec.MeshDrawInfo`.
+
+    Texture coordinates are optional too, and come last so that every
+    existing keyword construction keeps working. Untextured producers --
+    atom, bond and sphere geometry -- leave them out.
     """
 
     positions: np.ndarray
     normals: np.ndarray
     colors: Optional[np.ndarray] = None
     indices: Optional[np.ndarray] = None
+    texcoords: Optional[np.ndarray] = None
 
     def __post_init__(self) -> None:
         positions = np.asarray(self.positions, dtype=np.float32)
@@ -54,15 +59,29 @@ class MeshArrays:
             if indices.size and np.any(indices >= n_vertices):
                 raise ValueError("indices contain out-of-range vertex references")
 
+        texcoords = None
+        if self.texcoords is not None:
+            texcoords = np.asarray(self.texcoords, dtype=np.float32)
+            if texcoords.ndim != 2 or texcoords.shape[1] != 2:
+                raise ValueError("texcoords must have shape (N, 2)")
+            if texcoords.shape[0] != positions.shape[0]:
+                raise ValueError("texcoords must carry one UV per vertex")
+
         object.__setattr__(self, "positions", positions)
         object.__setattr__(self, "normals", normals)
         object.__setattr__(self, "colors", colors)
         object.__setattr__(self, "indices", indices)
+        object.__setattr__(self, "texcoords", texcoords)
 
     @property
     def indexed(self) -> bool:
         """Whether this mesh carries an index buffer."""
         return self.indices is not None
+
+    @property
+    def textured(self) -> bool:
+        """Whether this mesh carries texture coordinates."""
+        return self.texcoords is not None
 
     @classmethod
     def from_pnc(
@@ -144,6 +163,7 @@ class MeshArrays:
         return MeshData(
             vertices=self.positions,
             normals=self.normals,
+            texcoords=self.texcoords,
             colors=self.colors,
             indices=self.indices,
             draw_info=MeshDrawInfo(

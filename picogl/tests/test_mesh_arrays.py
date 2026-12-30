@@ -121,3 +121,54 @@ def test_mesh_arrays_as_meshdata_accepts_draw_layout() -> None:
     assert data.draw_info.indexed is True
     assert data.draw_info.elements_per_item == 2
     assert data.draw_info.vertices_per_item is None
+
+
+def test_mesh_arrays_accepts_texture_coordinates() -> None:
+    mesh = MeshArrays(
+        positions=np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float32),
+        normals=np.array([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]], dtype=np.float32),
+        texcoords=np.array([[0.0, 0.0], [1.0, 1.0]], dtype=np.float64),
+    )
+    assert mesh.textured
+    assert mesh.texcoords.dtype == np.float32
+    np.testing.assert_allclose(mesh.texcoords, [[0.0, 0.0], [1.0, 1.0]])
+
+
+def test_mesh_arrays_without_texture_coordinates_is_untextured() -> None:
+    mesh = MeshArrays(
+        positions=np.array([[1.0, 0.0, 0.0]], dtype=np.float32),
+        normals=np.array([[0.0, 0.0, 1.0]], dtype=np.float32),
+    )
+    assert not mesh.textured
+    assert mesh.texcoords is None
+
+
+def test_mesh_arrays_rejects_misshapen_texture_coordinates() -> None:
+    positions = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float32)
+    normals = np.array([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]], dtype=np.float32)
+
+    with pytest.raises(ValueError, match=r"shape \(N, 2\)"):
+        MeshArrays(
+            positions=positions,
+            normals=normals,
+            texcoords=np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], dtype=np.float32),
+        )
+
+    with pytest.raises(ValueError, match="one UV per vertex"):
+        MeshArrays(
+            positions=positions,
+            normals=normals,
+            texcoords=np.array([[0.0, 0.0]], dtype=np.float32),
+        )
+
+
+def test_as_meshdata_carries_texture_coordinates_through() -> None:
+    mesh = MeshArrays(
+        positions=np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float32),
+        normals=np.array([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]], dtype=np.float32),
+        texcoords=np.array([[0.25, 0.75], [0.5, 0.5]], dtype=np.float32),
+    )
+    data = mesh.as_meshdata(mode=GLDrawMode.TRIANGLES)
+    assert isinstance(data, MeshData)
+    assert data.texcoords is not None
+    np.testing.assert_allclose(data.texcoords, [[0.25, 0.75], [0.5, 0.5]])
