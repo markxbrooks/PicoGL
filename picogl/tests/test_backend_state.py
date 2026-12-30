@@ -342,9 +342,9 @@ class TestDrawCommand(unittest.TestCase):
         raster = GLRasterDriver()
 
         with (
-            patch("picogl.backend.gl.driver.raster.glLineWidth") as line_width,
+            patch("picogl.backend.gl.driver.raster.gl_line_width") as line_width,
             patch("picogl.backend.gl.driver.raster.glPolygonMode") as polygon_mode,
-            patch("picogl.backend.gl.driver.raster.glPointSize") as point_size,
+            patch("picogl.backend.gl.driver.raster.gl_point_size") as point_size,
             patch(
                 "picogl.backend.gl.driver.raster.glGetFloatv",
                 return_value=(1.0, 10.0),
@@ -366,7 +366,7 @@ class TestDrawCommand(unittest.TestCase):
     def test_raster_driver_caches_line_width(self):
         raster = GLRasterDriver()
 
-        with patch("picogl.backend.gl.driver.raster.glLineWidth") as line_width:
+        with patch("picogl.backend.gl.driver.raster.gl_line_width") as line_width:
             raster.set_line_width(2.0)
             raster.set_line_width(2.0)
 
@@ -376,7 +376,7 @@ class TestDrawCommand(unittest.TestCase):
         raster = GLRasterDriver()
 
         with (
-            patch("picogl.backend.gl.driver.raster.glLineWidth"),
+            patch("picogl.backend.gl.driver.raster.gl_line_width"),
             patch("picogl.backend.gl.driver.raster.glGetFloatv") as get_float,
         ):
             raster.set_line_width(2.5)
@@ -397,7 +397,7 @@ class TestDrawCommand(unittest.TestCase):
         GLRasterDriver._shared = None
         shared = GLRasterDriver.shared()
 
-        with patch("picogl.backend.gl.driver.raster.glLineWidth"):
+        with patch("picogl.backend.gl.driver.raster.gl_line_width"):
             GLRasterDriver.shared().set_line_width(4.0)
 
         self.assertEqual(shared.get_line_width(), 4.0)
@@ -406,7 +406,7 @@ class TestDrawCommand(unittest.TestCase):
         GLRasterDriver._shared = None
         backend = GLBackend(binding=FakeBinding())
 
-        with patch("picogl.backend.gl.driver.raster.glLineWidth"):
+        with patch("picogl.backend.gl.driver.raster.gl_line_width"):
             backend.raster.set_line_width(4.0)
 
         self.assertIsNot(backend.raster, GLRasterDriver.shared())
@@ -418,7 +418,7 @@ class TestDrawCommand(unittest.TestCase):
         shared.set_line_width(1.0)
 
         isolated = GLRasterDriver()
-        with patch("picogl.backend.gl.driver.raster.glLineWidth"):
+        with patch("picogl.backend.gl.driver.raster.gl_line_width"):
             isolated.set_line_width(3.0)
 
         self.assertEqual(isolated.get_line_width(), 3.0)
@@ -441,7 +441,7 @@ class TestDrawCommand(unittest.TestCase):
         state = RasterState(line_width=2.5, polygon_mode=GLFillMode.LINE)
 
         with (
-            patch("picogl.backend.gl.driver.raster.glLineWidth") as line_width,
+            patch("picogl.backend.gl.driver.raster.gl_line_width") as line_width,
             patch("picogl.backend.gl.driver.raster.glPolygonMode") as polygon_mode,
         ):
             raster.apply(state)
