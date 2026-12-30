@@ -11,6 +11,7 @@ integer constants for easy usage in OpenGL-related operations.
 from dataclasses import dataclass
 from enum import IntEnum
 
+from OpenGL.raw.GL.VERSION.GL_1_3 import GL_MULTISAMPLE
 from OpenGL.raw.GL.VERSION.GL_1_0 import (
     GL_BACK,
     GL_BLEND,
@@ -41,6 +42,7 @@ class GLPipelineCapability(IntEnum):
     DEPTH_TEST = GL_DEPTH_TEST
     CULL_FACE = GL_CULL_FACE
     LINE_SMOOTH = GL_LINE_SMOOTH
+    MULTISAMPLE = GL_MULTISAMPLE
 
 
 class GLFixedFunctionCapability(IntEnum):
@@ -104,6 +106,7 @@ CAP_MAP = {
     GLPipelineCapability.DEPTH_TEST: GL_DEPTH_TEST,
     GLPipelineCapability.CULL_FACE: GL_CULL_FACE,
     GLPipelineCapability.LINE_SMOOTH: GL_LINE_SMOOTH,
+    GLPipelineCapability.MULTISAMPLE: GL_MULTISAMPLE,
 }
 BLEND_FACTOR_MAP = {
     GLBlendFactor.SRC_ALPHA: GL_SRC_ALPHA,
