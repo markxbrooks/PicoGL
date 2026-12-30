@@ -18,6 +18,7 @@ from OpenGL.raw.GL.VERSION.GL_1_0 import (
     glFlush,
 )
 from picogl.backend.gl.api.line import gl_line_width
+from picogl.backend.gl.api.profile import is_core_profile
 from picogl.backend.gl.api.enable import gl_disable, gl_enable
 from picogl.renderer.abstract import AbstractRenderer
 
@@ -36,11 +37,19 @@ class RendererBase(AbstractRenderer):
         self.show_model = False
         self.parent = parent
 
-    def _set_gl_state(self):
-        """Set the line width and disable depth test."""
+    def _set_gl_state(self) -> None:
+        """Set the line width and disable depth test.
+
+        Line smoothing went out with the fixed-function pipeline: a Core
+        profile answers ``glEnable(GL_LINE_SMOOTH)`` with ``GL_INVALID_ENUM``,
+        so it is only asked for where it exists.
+
+        :return: None
+        """
         gl_line_width(self.line_width)
         gl_disable(GL_DEPTH_TEST)
-        gl_enable(GL_LINE_SMOOTH)
+        if not is_core_profile():
+            gl_enable(GL_LINE_SMOOTH)
 
     def _restore_gl_state(self):
         """Restore the original line width and depth test state."""
